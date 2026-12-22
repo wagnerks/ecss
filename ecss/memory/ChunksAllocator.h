@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <vector>
 
 #include <ecss/Types.h>
@@ -51,7 +52,10 @@ namespace ecss::Memory {
 	 * Stores raw sector data (component payloads only) in fixed-size chunks.
 	 * Sector metadata (id, isAliveData) is stored externally in SectorsArray.
 	 * 
-	 * @tparam ChunkCapacity Number of sectors per chunk (rounded up to power of 2).
+	 * Chunks come from calloc, so a sector starts at an address good for std::max_align_t and no
+	 * more. Types that ask for a stricter alignment are refused where the layout is built.
+	 *
+	 * @tparam ChunkCapacity Number of sectors per chunk (rounded up to power of 2, so at most 2^31).
 	 * @thread_safety Caller must ensure exclusive access. This is the owning SectorsArray's
 	 *                private storage and carries no lock of its own: every mutating call is made
 	 *                under that array's write lock.
@@ -64,6 +68,9 @@ namespace ecss::Memory {
 	 */
 	template<uint32_t ChunkCapacity = 8192>
 	struct ChunksAllocator {
+		static_assert(ChunkCapacity <= (uint32_t{ 1 } << 31),
+			"ChunkCapacity cannot be rounded up to a power of two that fits in 32 bits");
+
 		template<uint32_t>
 		friend struct ChunksAllocator;
 
@@ -489,6 +496,8 @@ namespace ecss::Memory {
 		/// @thread_safety Caller must ensure exclusive access. Mutates the chunk vector, so it needs the owning
 		///                array's write lock. Growth only adds chunks and moves no sector, so it does
 		///                not need the array to be quiescent.
+		/// @throws std::bad_alloc if a chunk cannot be had. The chunks allocated before it stay,
+		///         published and counted, and nothing already stored is touched.
 		void allocate(size_t newCapacity) {
 			const auto oldCapacity = capacity();
 			if (newCapacity <= oldCapacity) [[likely]] {
@@ -499,7 +508,12 @@ namespace ecss::Memory {
 
 			mChunks.reserve(mChunks.size() + count);
 			for (auto i = 0u; i < count; i++) {
-				void* ptr = calloc(mChunkCapacity, mSectorSize); assert(ptr);
+				void* ptr = calloc(mChunkCapacity, mSectorSize);
+				if (!ptr) [[unlikely]] {
+					// reserve() above may have moved the table, so readers need it even so.
+					storeChunks();
+					throw std::bad_alloc();
+				}
 				mChunks.emplace_back(ptr);
 			}
 			storeChunks();

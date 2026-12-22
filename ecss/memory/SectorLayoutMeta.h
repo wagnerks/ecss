@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -11,6 +12,17 @@
 #include <ecss/Types.h>
 
 namespace ecss::Memory {
+
+	/// @brief Refuse to copy a component that has no copy constructor.
+	///
+	/// A copy goes through type-erased functions, so whether the types in it can be copied is
+	/// only known when it is asked for. It is refused out loud, in every build: leaving the
+	/// bytes as they are would mark alive an object nobody constructed, and its destructor
+	/// would run on them later.
+	[[noreturn]] inline void throwNotCopyable() {
+		throw std::logic_error("ecss: a component without a copy constructor cannot be copied; "
+		                       "move the array instead");
+	}
 
 	/** @brief Metadata describing how a component type is laid out within sector data.
 	*
@@ -40,6 +52,7 @@ namespace ecss::Memory {
 		uint16_t offset = 0;	     // Byte offset of the component within the sector data (starts from 0).
 		uint16_t index = 0;          // Index of this component within the sector layout.
 		bool isTrivial = false;      // True if the component is trivially destructible/copiable/movable.
+		bool isCopyable = false;     // True if the component has a copy constructor; functionTable.copy throws if not.
 	};
 
 	/**
@@ -80,7 +93,10 @@ namespace ecss::Memory {
 		 *              which liveness bit is used; the mask is (1 << index).
 		 * @param offset Byte offset from the beginning of sector data at which U is stored.
 		 *
-		 * @note U must be move-constructible.
+		 * @note U must be move-constructible, and the move must not throw: sectors are relocated
+		 *       in place, so there is no way back from half of one. A move that throws anyway
+		 *       ends the program (std::terminate).
+		 * @note U need not be copyable. Copying one that is not throws std::logic_error.
 		 * @warning The function table stores operations using type-erased lambdas;
 		 *          these must match the object lifetime semantics you expect.
 		 */
@@ -94,16 +110,17 @@ namespace ecss::Memory {
 			data.isAliveMask = static_cast<uint32_t>(1u << data.index);
 			data.isNotAliveMask = ~(data.isAliveMask);
 			data.isTrivial = std::is_trivially_copyable_v<U>;
+			data.isCopyable = std::is_copy_constructible_v<U>;
 			ecss::detail::checkTriviality<U>();
 
-			data.functionTable.move = [](void* dest, void* src) { new(dest) U(std::move(*static_cast<U*>(src))); };
+			data.functionTable.move = [](void* dest, void* src) noexcept { new(dest) U(std::move(*static_cast<U*>(src))); };
 
 			data.functionTable.copy = [](void* dest, const void* src)
 			{
 				if constexpr (std::is_copy_constructible_v<U>) {
 					new(dest) U(*static_cast<const U*>(src));
 				}
-				else { assert(false && "Attempt to copy a move-only type!"); }
+				else { throwNotCopyable(); }
 			};
 
 			data.functionTable.destructor = [](void* src) { std::destroy_at(static_cast<U*>(src)); };
@@ -189,7 +206,8 @@ namespace ecss::Memory {
 		* - `\p totalSize` (bytes for component payloads, starting from offset 0)
 		* - `\p typeIds` (stable per-process type tokens)
 		* - `\p layout` (array of LayoutData entries)
-		* Also computes `mIsTrivial` (true if all components are trivial).
+		* Also computes `mIsTrivial` (true if all components are trivial) and `mNotCopyableMask`
+		* (the liveness bits of the components that have no copy constructor).
 		*/
 		template<typename... Types>
 		void initData()	{
@@ -223,6 +241,9 @@ namespace ecss::Memory {
 			((typeIds[idx++] = TypeId<Types>()), ...);
 
 			initLayoutData<Types...>();
+			for (size_t i = 0; i < count; i++) {
+				if (!layout[i].isCopyable) { mNotCopyableMask |= layout[i].isAliveMask; }
+			}
 			for (size_t i = 0; i < count; i++) {
 				mIsTrivial = mIsTrivial && layout[i].isTrivial;
 				if (!mIsTrivial) {
@@ -260,6 +281,10 @@ namespace ecss::Memory {
 
 		/// @return True if all component types are trivial (copy/move/destroy are trivial).
 		bool isTrivial() const { return mIsTrivial; }
+
+		/// @return Liveness bits of the components that cannot be copied; zero if all can. A sector
+		///         with none of them set can be copied whatever its layout allows.
+		uint32_t getNotCopyableMask() const { return mNotCopyableMask; }
 
 		/// @brief Access LayoutData for a given component type T (throws in debug if not present).
 		template<typename T>
@@ -325,6 +350,7 @@ namespace ecss::Memory {
 		size_t		typeIds[maxComponentsPerSector];
 
 		// Overall layout properties.
+		uint32_t mNotCopyableMask = 0; ///< Liveness bits of components without a copy constructor.
 		uint16_t totalSize = 0; ///< Total bytes required for sector data (component payloads only).
 		uint8_t  count     = 0; ///< Number of component types in this layout.
 		bool mIsTrivial = true; ///< True if all components are trivial.

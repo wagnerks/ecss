@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <iterator>
 #include <shared_mutex>
 #include <tuple>
 #include <vector>
@@ -40,6 +41,7 @@
 #include <ecss/AccessTracker.h>
 #include <ecss/IdSet.h>
 #include <ecss/Ranges.h>
+#include <ecss/Relations.h>
 #include <ecss/memory/Reflection.h>
 #include <ecss/memory/SectorsArray.h>
 #include <ecss/memory/Sector.h>
@@ -317,8 +319,14 @@ namespace ecss {
 		 * Safe to call from anywhere, including from inside a loop over a view: nothing here
 		 * waits. Deferred erases only destroy components in place, and compaction is attempted
 		 * rather than awaited -- an array that something is iterating right now is left for the
-		 * next call. Calling it more than once a frame is harmless; calling it at a quiet point
-		 * simply means more of the work lands on the first try.
+		 * next call. Calling it at a quiet point simply means more of the work lands on the
+		 * first try.
+		 *
+		 * Once a frame is the right number. Every call is a tick() of the grace period, and the
+		 * period counts calls from all threads together: the third one after a buffer was
+		 * replaced frees it, also under a view that was opened before and is still walking it.
+		 * So a loop over a view that adds components of the type it iterates may contain one
+		 * call, not three. @see setRetireGracePeriod()
 		 *
 		 * To compact regardless of who is iterating, and to wait for them, call
 		 * SectorsArray::defragment() on the array directly.
@@ -345,7 +353,14 @@ namespace ecss {
 				for (auto it = begin; it != end; ++it) {
 					if ((*it)->hasPendingClear()) { stillPending = true; break; }
 				}
+				// Arrays finish on different calls, and one that finished early may have been
+				// filled again while the last was busy. Those components belong to ids about
+				// to be released, so they go too -- or the ids wait for another call.
+				for (auto it = begin; it != end && !stillPending; ++it) {
+					if (!(*it)->empty() && !(*it)->tryClearImpl()) { stillPending = true; }
+				}
 				if (!stillPending) {
+					clearRelations();   // outside the entities lock, see clear()
 					std::unique_lock lock(mEntitiesMutex);
 					mEntities.clear();
 					mPendingEntityClear.store(false, std::memory_order_release);
@@ -374,8 +389,9 @@ namespace ecss {
 		 * Call this once per frame/update cycle. Memory blocks that have waited
 		 * the full grace period (default 3 ticks) will be freed.
 		 * 
-		 * This is safe to call while iterators may be active in other threads -
-		 * only sufficiently old memory (older than grace period) will be freed.
+		 * This is safe to call while iterators may be active in other threads, as long as none
+		 * of them outlives the grace period: it is a count of calls, from any thread, and does
+		 * not look at who is still reading.
 		 * 
 		 * @note In non-thread-safe mode memory is freed as it is released, so this is a
 		 *       no-op returning zero. It stays callable in both modes.
@@ -400,8 +416,9 @@ namespace ecss {
 		 * Higher values = safer but more memory usage.
 		 * Lower values = less memory but risk of use-after-free if iterators live long.
 		 * 
-		 * Default is 3 ticks, which is safe for typical game loops where
-		 * iterators don't survive across frames.
+		 * Default is 3 ticks, which is safe where tick() or update() is called once a frame and
+		 * iterators don't survive across frames. A view kept open for longer, or several calls
+		 * a frame, need a period to match.
 		 * 
 		 * @note The non-thread-safe build fixes this at zero and ignores the setter.
 		 * 
@@ -441,8 +458,9 @@ namespace ecss {
 		 * @param entity Entity id.
 		 * @return True if the component exists and is alive; false otherwise.
 		 * @complexity O(1).
-		 * @thread_safety Internally synchronized. Lock-free once the type is registered: the
-		 *                slot lookup and the liveness word both come from published snapshots.
+		 * @thread_safety Internally synchronized. Takes no lock once the type is registered: the
+		 *                slot lookup and the liveness word both come from published snapshots. It
+		 *                waits only while another thread is moving this array's sectors.
 		 *                The very first call for a type is not -- getComponentAccess() registers
 		 *                the array under a unique lock -- so touch each type once at startup if
 		 *                that matters. Tells you the component exists, not that its value is
@@ -464,15 +482,10 @@ namespace ecss {
 			// ArraysView::getComponent already does. Pinning here cost two seq_cst RMWs
 			// plus a potential wake syscall, and the shared lock serialised every reader,
 			// for an answer that is inherently a point-in-time sample either way.
-			// findLinearIdx, not findSlot: the latter also resolves the sector's data pointer
-			// through the chunk table, and this answer never looks at the data. That address
-			// computation was the whole difference against a hand-rolled check.
-			const auto idx = container->template findLinearIdx<false>(entity);
-			if (idx == INVALID_IDX) {
-				return false;
-			}
-			return Memory::Sector::isAlive(container->template loadAliveWord<ThreadSafe>(idx),
-			                               access.layout->isAliveMask);
+			// But a sample of something that was true at some moment, also while sectors are being
+			// moved: see aliveWordOf(). It never resolves the sector's data pointer, which this
+			// answer does not need.
+			return Memory::Sector::isAlive(container->aliveWordOf(entity), access.layout->isAliveMask);
 		}
 
 		/**
@@ -512,6 +525,11 @@ namespace ecss {
 		 *          is above every id already stored: any other position shifts existing
 		 *          sectors, which would invalidate the live iterator. Debug builds assert;
 		 *          release builds hang. See the SectorsArray class documentation.
+		 * @warning @p args must not refer to a T already stored here: an id that lands in the
+		 *          middle shifts it, and an overwrite of its own entity destroys it, before it is
+		 *          read. Copy it first: const T value = *stored; addComponent<T>(id, value).
+		 *          Debug builds stop and say so; release builds store the wrong value. An id above
+		 *          every id stored is safe, and so is overwriting another entity's T.
 		 * @note Adding M components with ids that are not ascending costs O(M*N) this way.
 		 *       Use insertBulk() or addComponents() for a batch -- they merge in one pass.
 		 * @thread_safety Internally synchronized; blocks. An id above everything already stored
@@ -522,11 +540,21 @@ namespace ecss {
 		 *
 		 *                To add from inside a loop over a view, record into an ecss::CommandBuffer
 		 *                and apply it once the loop is done.
+		 *
+		 *                T's add listener, if it has one, is called on this thread once the
+		 *                component is stored. @see setAddListener
 		 */
 		template <class T, class ...Args>
 		FORCE_INLINE T* addComponent(EntityId entity, Args&&... args) noexcept {
-			const auto guard = detail::writeScope<T>(componentTypeId<T>());
-			return getComponentContainer<T>()->template push<T>(entity, std::forward<Args>(args)...);
+			T* component;
+			{
+				const auto guard = detail::writeScope<T>(componentTypeId<T>());
+				component = getComponentContainer<T>()->template push<T>(entity, std::forward<Args>(args)...);
+			}
+			if (const auto* hook = addHook<T>(); hook && component) {
+				hook->listener(entity, hook->context);
+			}
+			return component;
 		}
 
 		/**
@@ -540,6 +568,9 @@ namespace ecss {
 		 *                as addComponent(): an ascending run appends, anything landing in the middle
 		 *                waits for the array to carry no pins and no open views.
 		 *                Not applicable in the plain build, which has neither.
+		 *
+		 *                T's add listener, if it has one, is called with every id of the batch
+		 *                once the whole batch is stored. @see setAddListener
 		 */
 		template <class T, typename Func>
 		void addComponents(Func&& func) {
@@ -559,8 +590,12 @@ namespace ecss {
 				batch.emplace_back(res.first, std::move(res.second));
 			}
 			if (batch.empty()) { return; }
-			const auto guard = detail::writeScope<T>(componentTypeId<T>());
-			getComponentContainer<T>()->template insertBulk<T>(batch.begin(), batch.end());
+			{
+				const auto guard = detail::writeScope<T>(componentTypeId<T>());
+				getComponentContainer<T>()->template insertBulk<T>(
+					std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
+			}
+			tellAdded<T>(batch.begin(), batch.end());
 		}
 
 		/**
@@ -580,11 +615,17 @@ namespace ecss {
 		 *
 		 *                To add from inside a loop over a view, record into an ecss::CommandBuffer
 		 *                and apply it once the loop is done.
+		 *
+		 *                T's add listener, if it has one, is called with every id of the range
+		 *                once the whole batch is stored. @see setAddListener
 		 */
 		template <class T, class It>
 		void insertBulk(It first, It last) {
-			const auto guard = detail::writeScope<T>(componentTypeId<T>());
-			getComponentContainer<T>()->template insertBulk<T>(first, last);
+			{
+				const auto guard = detail::writeScope<T>(componentTypeId<T>());
+				getComponentContainer<T>()->template insertBulk<T>(first, last);
+			}
+			tellAdded<T>(first, last);
 		}
 
 		/**
@@ -608,27 +649,13 @@ namespace ecss {
 					}
 					// Destroys one member in place -- only that sector must be unpinned.
 					container->exclusiveWhenUnpinned(entity, [&] {
-						auto idx = container->template findLinearIdx<false>(entity);
-						if (idx != INVALID_IDX) {
-							auto& isAlive = container->template getIsAliveRef<false>(idx);
-							auto before = isAlive;
-							Memory::Sector::destroyMember<ThreadSafe>(container->mAllocator.at(idx), isAlive, container->template getLayoutData<T>());
-							if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-								container->incDefragmentSize();
-							}
-						}
+						const auto idx = container->template findLinearIdx<false>(entity);
+						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
 					});
 				}
 				else {
-					auto idx = container->template findLinearIdx<false>(entity);
-					if (idx != INVALID_IDX) {
-						auto& isAlive = container->template getIsAliveRef<false>(idx);
-						auto before = isAlive;
-						Memory::Sector::destroyMember<ThreadSafe>(container->mAllocator.at(idx), isAlive, container->template getLayoutData<T>());
-						if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-							container->incDefragmentSize();
-						}
-					}
+					const auto idx = container->template findLinearIdx<false>(entity);
+					if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
 				}
 			}
 		}
@@ -651,25 +678,17 @@ namespace ecss {
 			if (auto container = getComponentContainer<T>()) {
 				const auto& layout = container->template getLayoutData<T>();
 				if constexpr (ThreadSafe) {
-					// A whole batch of sectors is touched, so require quiescence rather than
-					// testing them one by one; the wait happens outside the write lock.
-					container->exclusiveWhenQuiescent([&] {
+					// In place, as in destroyEntities(): only the named sectors have to be
+					// unpinned. The wait covers the list as it came, before it is trimmed.
+					container->exclusiveWhenUnpinned(entities.data(), entities.data() + entities.size(), [&] {
 						prepareEntities(entities, container->template sparseCapacity<false>());
 						if (entities.empty()) {
 							return;
 						}
 
 						for (const auto sectorId : entities) {
-							// Use findSlot for single lookup
-							auto slotInfo = container->template findSlot<false>(sectorId);
-							if (slotInfo) {
-								auto& isAlive = container->template getIsAliveRef<false>(slotInfo.linearIdx);
-								auto before = isAlive;
-								Memory::Sector::destroyMember<ThreadSafe>(slotInfo.data, isAlive, layout);
-								if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-									container->incDefragmentSize();
-								}
-							}
+							const auto idx = container->template findLinearIdx<false>(sectorId);
+							if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
 						}
 					});
 				}
@@ -677,16 +696,8 @@ namespace ecss {
 					prepareEntities(entities, container->template sparseCapacity<false>());
 
 					for (const auto sectorId : entities) {
-						// Use findSlot for single lookup
-						auto slotInfo = container->template findSlot<false>(sectorId);
-						if (slotInfo) {
-							auto& isAlive = container->template getIsAliveRef<false>(slotInfo.linearIdx);
-							auto before = isAlive;
-							Memory::Sector::destroyMember<ThreadSafe>(slotInfo.data, isAlive, layout);
-							if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-								container->incDefragmentSize();
-							}
-						}
+						const auto idx = container->template findLinearIdx<false>(sectorId);
+						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
 					}
 				}
 			}
@@ -701,6 +712,9 @@ namespace ecss {
 		 *          asserts in debug) rather than repointing the array at a foreign layout:
 		 *          the sector size and the liveness bits would no longer describe the bytes,
 		 *          and the registry would still route B to a different array anyway.
+		 * @warning Every component alive in the source must have a copy constructor. One that has
+		 *          none cannot be copied, and since nothing may be thrown from here that ends the
+		 *          program, as does a copy constructor that throws. Move the array in instead.
 		 * @thread_safety Internally synchronized; blocks. Replaces the whole array, so it waits
 		 *                until the destination carries no pins and no open views.
 		 */
@@ -792,6 +806,8 @@ namespace ecss {
 		template <typename... Claims>
 		[[nodiscard]] detail::AccessGuard access() {
 			static_assert(sizeof...(Claims) > 0, "name at least one component type");
+			static_assert(types::areUnique<std::remove_cv_t<typename Claims::Component>...>,
+				"a component type is claimed twice in one access(): Write<T> alone covers reading too");
 			std::array<detail::AccessGuard::Entry, sizeof...(Claims)> claims{
 				detail::AccessGuard::Entry{
 					&typeMutex(componentTypeId<typename Claims::Component>()),
@@ -878,6 +894,146 @@ namespace ecss {
 		}
 
 	public:
+		// ===== Relations =====================================================
+		//
+		// Typed directed edges between entities. Each relation type gets its own storage,
+		// separate from components. A pair (source, target) holds at most one edge per type.
+		//
+		// The one rule callers must keep: a view of R holds R's lock, so do not change R
+		// (relate, unrelate, destroy an entity, clear) on the same thread while a view of R
+		// is alive. That deadlocks. Collect what you need first, then mutate.
+
+		/// @brief Add (source -> target) for a tag relation, or do nothing if it already exists.
+		/// @note The first relate<R>() creates R's storage. Nothing else does.
+		/// @thread_safety Internally synchronized. Takes R's lock exclusively, so calling it
+		///                while holding a view of R deadlocks.
+		template<RelationTag R>
+		void relate(EntityId source, EntityId target) noexcept {
+			relationStorage<R>(true)->relate(source, target, R{});
+		}
+
+		/// @brief Add (source -> target) with a payload, or overwrite the existing edge's payload.
+		/// @note Relating the same pair again replaces the payload and keeps one edge, same as
+		///       adding a component twice.
+		template<RelationPayload R>
+		void relate(EntityId source, EntityId target, R payload) noexcept {
+			relationStorage<R>(true)->relate(source, target, std::move(payload));
+		}
+
+		/// @brief Make @p target the only target of @p source in relation R.
+		/// @note Removes the old edges and adds the new one under one lock. Calling
+		///       removeRelationsFrom() and relate() separately is not the same: two threads doing
+		///       it for one source can leave it with two targets.
+		template<RelationTag R>
+		void relateOnly(EntityId source, EntityId target) noexcept {
+			relationStorage<R>(true)->relateOnly(source, target, R{});
+		}
+
+		/// @brief Remove (source -> target) if present. A no-op when R has no storage.
+		template<RelationPayload R>
+		void unrelate(EntityId source, EntityId target) noexcept {
+			if (auto* s = relationStorage<R>(false)) { s->unrelate(source, target); }
+		}
+
+		/// @brief Whether (source -> target) exists.
+		/// @complexity O(min(outDegree(source), inDegree(target))) -- the shorter adjacency list.
+		/// @note Not O(1) on purpose. A hash of pairs would be a second structure to keep in
+		///       sync, and entities in a game rarely have enough edges for it to pay off.
+		/// @thread_safety Internally synchronized. Takes R's shared lock for the call, so it is
+		///                not free in a hot loop.
+		template<RelationPayload R>
+		[[nodiscard]] bool hasRelation(EntityId source, EntityId target) const noexcept {
+			const auto* s = relationStorage<R>(false);
+			return s && s->hasRelation(source, target);
+		}
+
+		/// @brief Iterable range over the targets of @p source. Yields EntityId.
+		/// @thread_safety Internally synchronized. The view holds R's shared lock until it is
+		///                destroyed, so nobody can remove an edge of R under it. The flip side:
+		///                changing R on this thread while the view lives deadlocks. Keep views
+		///                short.
+		template<RelationPayload R>
+		[[nodiscard]] auto targets(EntityId source) const {
+			return makeRelationView<R, true, false, const R>(relationStorage<R>(false), source);
+		}
+
+		/// @brief Iterable range over the sources pointing at @p target. Yields EntityId.
+		template<RelationPayload R>
+		[[nodiscard]] auto sources(EntityId target) const {
+			return makeRelationView<R, false, false, const R>(relationStorage<R>(false), target);
+		}
+
+		/// @brief Outgoing edges of @p source, with payload access.
+		/// @note Non-const registry gives R&, const registry gives const R&. That is why there
+		///       are two overloads instead of one const member.
+		template<RelationPayload R>
+		[[nodiscard]] auto relationsFrom(EntityId source) { return makeRelationView<R, true, true, R>(relationStorage<R>(false), source); }
+
+		/// @overload Yields const R&.
+		template<RelationPayload R>
+		[[nodiscard]] auto relationsFrom(EntityId source) const { return makeRelationView<R, true, true, const R>(relationStorage<R>(false), source); }
+
+		/// @brief Incoming edges of @p target, with payload access.
+		template<RelationPayload R>
+		[[nodiscard]] auto relationsTo(EntityId target) { return makeRelationView<R, false, true, R>(relationStorage<R>(false), target); }
+
+		/// @overload Yields const R&.
+		template<RelationPayload R>
+		[[nodiscard]] auto relationsTo(EntityId target) const { return makeRelationView<R, false, true, const R>(relationStorage<R>(false), target); }
+
+		/// @brief Remove every outgoing edge of @p source in relation R.
+		template<RelationPayload R>
+		void removeRelationsFrom(EntityId source) noexcept {
+			if (auto* s = relationStorage<R>(false)) { s->removeOutgoing(source); }
+		}
+
+		/// @brief Remove every incoming edge of @p target in relation R.
+		template<RelationPayload R>
+		void removeRelationsTo(EntityId target) noexcept {
+			if (auto* s = relationStorage<R>(false)) { s->removeIncoming(target); }
+		}
+
+		/// @brief Remove every edge touching @p entity, across every registered relation type.
+		/// @complexity O(types + edges touching the entity). We don't track which types an
+		///             entity uses, so every storage is visited.
+		/// @warning Types are swept one by one, not atomically. Another thread can add an edge
+		///          for @p entity to a type that was already swept. If you need the entity to end
+		///          up with no edges, don't relate it from elsewhere at the same time.
+		void removeAllRelations(EntityId entity) noexcept {
+			const EntityId one[1] = { entity };
+			sweepRelations(one, one + 1);
+		}
+
+		/// @brief Number of relation types that have a storage in this registry.
+		/// @note Mostly for tests: lets them check that a read like hasRelation() did not
+		///       create a storage as a side effect.
+		[[nodiscard]] size_t relationTypeCount() const noexcept {
+			if constexpr (ThreadSafe) {
+				auto lock = std::shared_lock(mRelationsMutex);
+				return mRelationList.size();
+			}
+			else { return mRelationList.size(); }
+		}
+
+		/// @brief Live edge count for relation R, or 0 when it has no storage.
+		template<RelationPayload R>
+		[[nodiscard]] size_t relationEdgeCount() const noexcept {
+			const auto* s = relationStorage<R>(false);
+			return s ? s->edgeCount() : 0u;
+		}
+
+		/// @brief Walk every relation storage and check its linked lists are consistent.
+		///
+		/// Bugs in linked-list code usually hide until a slot is freed and reused, so call this
+		/// after a long random sequence of operations, not just after one.
+		[[nodiscard]] bool validateRelationStructure() const noexcept {
+			for (auto* storage : relationSnapshot()) {
+				if (!storage->validate()) { return false; }
+			}
+			return true;
+		}
+
+	public:
 		// ===== Container management ==========================================
 
 		/**
@@ -910,6 +1066,9 @@ namespace ecss {
 					}
 				}
 
+				// Before the entities lock, not under it. A thread holding a relation view may be
+				// waiting for that lock (getAllEntities), and then neither side could move.
+				clearRelations();
 				std::unique_lock lock(mEntitiesMutex);
 				mEntities.clear();
 				mPendingEntityClear.store(false, std::memory_order_release);
@@ -920,6 +1079,7 @@ namespace ecss {
 				}
 
 				mEntities.clear();
+				clearRelations();
 			}
 		}
 
@@ -935,6 +1095,10 @@ namespace ecss {
 		 * wrong: takeEntity() would hand one straight back while the sector naming it is
 		 * still alive, and the new entity would read the old one's components as its own.
 		 * So contains() keeps reporting them until the clear has really happened.
+		 *
+		 * The clear happens when it finishes, not when it is asked for: an entity made in
+		 * between is cleared with the rest. To fill a world again, do it once an entity from
+		 * the old one is no longer contained.
 		 *
 		 * @note Asked for, not promised. @see clear(), update()
 		 * @thread_safety Internally synchronized. One relaxed store per array plus the id set;
@@ -1166,6 +1330,42 @@ namespace ecss {
 		/// @thread_safety Internally synchronized. Lock-free claim out of the id set.
 		FORCE_INLINE EntityId takeEntity() noexcept { return mEntities.take(); }
 
+		/// @brief Called with every id destroyEntity() or destroyEntities() is about to destroy,
+		///        while its components are still there. For whoever keeps state per entity outside
+		///        the registry: no destroy path can skip it.
+		using DestroyListener = void (*)(EntityId entityId, void* context);
+
+		/// @brief Set (or with nullptr clear) the destroy listener.
+		/// @thread_safety Not synchronized: set it before any thread destroys entities. The
+		///                listener runs on the destroying thread.
+		void setDestroyListener(DestroyListener listener, void* context = nullptr) noexcept {
+			mDestroyListener = listener;
+			mDestroyContext = context;
+		}
+
+		/// @brief Called with every id addComponent(), addComponents() or insertBulk() -- and so
+		///        a CommandBuffer -- stored a T for, new or overwritten, once it is stored: a pin
+		///        or a view taken from the listener, on any thread, finds the component whole.
+		///        For whoever acts on new components of a type outside the registry. A
+		///        component's constructor is no place to tell them: it runs before the
+		///        component is stored, and a thread that acts on what it tells at once finds
+		///        nothing there yet.
+		/// @note An id a batch names twice is told twice.
+		using AddListener = void (*)(EntityId entityId, void* context);
+
+		/// @brief Set (or with nullptr clear) the add listener of component type T.
+		/// @thread_safety Not synchronized: set it before any thread adds components. The
+		///                listener runs on the adding thread, once the add has let go of the
+		///                array, so it may pin, view or even add to T's array itself.
+		template <class T>
+		void setAddListener(AddListener listener, void* context = nullptr) noexcept {
+			const auto type = componentTypeId<T>();
+			if (type >= mAddHooks.size()) {
+				mAddHooks.resize(static_cast<size_t>(type) + 1);
+			}
+			mAddHooks[type] = { listener, context };
+		}
+
 		/// @brief Allocate @p count entity ids in one pass, appending them to @p out.
 		///
 		/// Prefer this to a loop of takeEntity() when streaming a region in: the bitmap is
@@ -1200,13 +1400,25 @@ namespace ecss {
 		 *                array holding the entity is asked to destroy in place, which waits for that
 		 *                one sector to carry no pins. Arrays that do not hold it are skipped without
 		 *                taking their lock. A pin this thread holds on the entity deadlocks.
+		 *
+		 *                One destroyer per entity: that is the caller's to arrange. Two threads
+		 *                destroying the same id, with a third taking ids, is a race the registry
+		 *                does not settle -- the slower of the two may find the id alive again and
+		 *                destroy the entity it was given to. Nor does it order this against another
+		 *                thread adding a component or a relation to the same entity.
 		 */
 		void destroyEntity(EntityId entityId) noexcept {
 			// Presence check: cheap lock-free early-out.
 			if (!mEntities.contains(entityId)) return;
-			// Destroy components FIRST, under each array's write lock. If a concurrent
-			// destroyEntity(same id) races us, per-array destroy is idempotent and safe.
+			if (mDestroyListener) {
+				mDestroyListener(entityId, mDestroyContext);
+			}
+			// Destroy components FIRST, under each array's write lock.
 			destroySector(entityId);
+			// Same for relations. If an edge outlived the id, the next entity that gets this id
+			// would silently inherit the edge.
+			const EntityId oneId[1] = { entityId };
+			sweepRelations(oneId, oneId + 1);
 			// Release the id only AFTER the components are gone. This ordering is what
 			// closes the window where a concurrent takeEntity() could recycle the id while
 			// destroySector was still walking the component arrays and would then destroy
@@ -1232,7 +1444,6 @@ namespace ecss {
 			if (entities.empty()) {
 				return;
 			}
-
 			// Checking costs 0.18 ns per entity, sorting 3.4 on an already-ordered list and 47
 			// on a shuffled one. Callers usually have order for free -- ids gathered by walking
 			// a view or getAllEntities() come out ascending -- and were paying for a pass that
@@ -1241,8 +1452,19 @@ namespace ecss {
 				std::sort(entities.begin(), entities.end());
 			}
 
+			// After the sort, so that an id the list names twice is told of once: the listener
+			// is where state kept outside the registry is freed.
+			if (mDestroyListener) {
+				EntityId told = INVALID_ID;
+				for (const auto entityId : entities) {
+					if (entityId != told && mEntities.contains(entityId)) {
+						mDestroyListener(entityId, mDestroyContext);
+					}
+					told = entityId;
+				}
+			}
+
 			auto destroyInArray = [&](auto* array, const EntityId* begin, const EntityId* end) {
-				const auto layout = array->getLayout();
 				// The list is sorted, so from the first id past this array's sparse capacity
 				// onwards nothing can be in it. Read under the caller's lock.
 				const auto cap = static_cast<EntityId>(array->template sparseCapacity<false>());
@@ -1250,11 +1472,8 @@ namespace ecss {
 				if (trimmedEnd == begin) { return; }
 
 				for (auto p = begin; p != trimmedEnd; ++p) {
-					auto slotInfo = array->template findSlot<false>(*p);
-					if (slotInfo) {
-						Memory::Sector::destroySectorData<ThreadSafe>(slotInfo.data, array->template getIsAliveRef<false>(slotInfo.linearIdx), layout);
-						array->incDefragmentSize();
-					}
+					const auto idx = array->template findLinearIdx<false>(*p);
+					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 				}
 			};
 
@@ -1283,6 +1502,10 @@ namespace ecss {
 					destroyInArray(array, entities.data(), entities.data() + entities.size());
 				}
 			}
+
+			// Drop relations before the ids go back to the pool, same as destroyEntity(). One
+			// lock per relation storage for the whole batch, not one per entity.
+			sweepRelations(entities.data(), entities.data() + entities.size());
 
 			// One operation per word rather than per id: the list is sorted by now, so runs of
 			// ids share a word and clear together.
@@ -1330,20 +1553,14 @@ namespace ecss {
 					// pin holder that still needs the shared lock).
 					array->exclusiveWhenUnpinned(entityId, [&] {
 						auto idx = array->template findLinearIdx<false>(entityId);
-						if (idx != INVALID_IDX) {
-							Memory::Sector::destroySectorData<ThreadSafe>(array->mAllocator.at(idx), array->template getIsAliveRef<false>(idx), array->getLayout());
-							array->incDefragmentSize();
-						}
+						if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 					});
 				}
 			}
 			else {
 				for (auto array : mComponentsArrays) {
 					auto idx = array->template findLinearIdx<false>(entityId);
-					if (idx != INVALID_IDX) {
-						Memory::Sector::destroySectorData<ThreadSafe>(array->mAllocator.at(idx), array->template getIsAliveRef<false>(idx), array->getLayout());
-						array->incDefragmentSize();
-					}
+					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 				}
 			}
 		}
@@ -1595,6 +1812,104 @@ namespace ecss {
 			}
 		}
 
+	private:
+		// ===== Relations: storage lookup, views, sweep =======================
+
+		template<class R>
+		using RelationStorageT = Relations::RelationStorage<R, ThreadSafe>;
+
+		/// @brief Resolve R's storage, creating it only when asked.
+		///
+		/// Reads pass create=false. That way hasRelation() on a type nobody has used just
+		/// returns false, without allocating a storage or taking the registration lock. Same
+		/// idea as hasComponent().
+		template<class R>
+		RelationStorageT<R>* relationStorage(bool create) {
+			const uint32_t id = Relations::RelationTypeIdGenerator::getId<R>();
+			if constexpr (ThreadSafe) {
+				{
+					auto lock = std::shared_lock(mRelationsMutex);
+					if (id < mRelationStorages.size() && mRelationStorages[id]) {
+						return static_cast<RelationStorageT<R>*>(mRelationStorages[id].get());
+					}
+				}
+				if (!create) { return nullptr; }
+				auto lock = std::unique_lock(mRelationsMutex);
+				// Check again under the unique lock, or two threads using R for the first time
+				// would each create a storage.
+				if (id >= mRelationStorages.size()) { mRelationStorages.resize(id + 1); }
+				if (!mRelationStorages[id]) {
+					mRelationStorages[id] = std::make_unique<RelationStorageT<R>>();
+					mRelationList.push_back(mRelationStorages[id].get());
+				}
+				return static_cast<RelationStorageT<R>*>(mRelationStorages[id].get());
+			}
+			else {
+				if (id < mRelationStorages.size() && mRelationStorages[id]) {
+					return static_cast<RelationStorageT<R>*>(mRelationStorages[id].get());
+				}
+				if (!create) { return nullptr; }
+				if (id >= mRelationStorages.size()) { mRelationStorages.resize(id + 1); }
+				mRelationStorages[id] = std::make_unique<RelationStorageT<R>>();
+				mRelationList.push_back(mRelationStorages[id].get());
+				return static_cast<RelationStorageT<R>*>(mRelationStorages[id].get());
+			}
+		}
+
+		/// @overload Never creates: a const registry does not change its own structure.
+		template<class R>
+		const RelationStorageT<R>* relationStorage(bool create) const {
+			assert(!create && "a const Registry cannot create a relation storage");
+			(void)create;
+			const uint32_t id = Relations::RelationTypeIdGenerator::getId<R>();
+			if constexpr (ThreadSafe) {
+				auto lock = std::shared_lock(mRelationsMutex);
+				return id < mRelationStorages.size() && mRelationStorages[id]
+					? static_cast<const RelationStorageT<R>*>(mRelationStorages[id].get()) : nullptr;
+			}
+			else {
+				return id < mRelationStorages.size() && mRelationStorages[id]
+					? static_cast<const RelationStorageT<R>*>(mRelationStorages[id].get()) : nullptr;
+			}
+		}
+
+		/// @brief Build a view over one adjacency list, taking the storage's shared guard first.
+		///
+		/// The lock is taken before reading the list head and then moved into the view, so the
+		/// list can't change between reading the head and iterating.
+		template<class R, bool Outgoing, bool WithPayload, class Payload, class StoragePtr>
+		static auto makeRelationView(StoragePtr storage, EntityId id) {
+			using View = Relations::RelationView<RelationStorageT<R>, Outgoing, WithPayload, Payload>;
+			if (!storage) { return View{}; }
+			auto guard = storage->lockShared();
+			const auto head = Outgoing ? storage->outHead(id) : storage->inHead(id);
+			return View{ storage, head, std::move(guard) };
+		}
+
+		/// @brief Snapshot of the registered relation storages.
+		[[nodiscard]] std::vector<Relations::IRelationStorage*> relationSnapshot() const {
+			if constexpr (ThreadSafe) {
+				auto lock = std::shared_lock(mRelationsMutex);
+				return mRelationList;
+			}
+			else { return mRelationList; }
+		}
+
+		/// @brief Remove every edge incident to any id in [first, last), across every relation.
+		///
+		/// Destruction calls this before the ids go back to the pool. Otherwise an edge could
+		/// end up attached to the next entity that reuses the id. One lock per storage for the
+		/// whole batch.
+		void sweepRelations(const EntityId* first, const EntityId* last) noexcept {
+			if (first == last) { return; }
+			for (auto* storage : relationSnapshot()) { storage->removeIncident(first, last); }
+		}
+
+		void clearRelations() noexcept {
+			for (auto* storage : relationSnapshot()) { storage->clearAll(); }
+		}
+
+	private:
 		/// The grace period asked for by setRetireGracePeriod(), so that an array registered
 		/// after the call gets it too. Atomic because registration happens on any thread.
 		std::atomic<uint32_t> mRetireGracePeriod{ Memory::RetireBin::DEFAULT_GRACE_PERIOD };
@@ -1624,11 +1939,43 @@ namespace ecss {
 		/// for a set that fragments by design.
 		IdSet<EntityId, ThreadSafe> mEntities;
 
+		DestroyListener mDestroyListener = nullptr; ///< @see setDestroyListener
+		void* mDestroyContext = nullptr;
+
+		struct AddHook {
+			AddListener listener = nullptr;
+			void* context = nullptr;
+		};
+		/// @brief Component type id -> its add listener. Sized by the highest id given one.
+		/// @see setAddListener
+		std::vector<AddHook> mAddHooks;
+
+		template <class T>
+		FORCE_INLINE const AddHook* addHook() const noexcept {
+			const auto type = componentTypeId<T>();
+			return type < mAddHooks.size() && mAddHooks[type].listener ? &mAddHooks[type] : nullptr;
+		}
+
+		/// @brief Tell T's add listener of every id of a stored batch of {id, value} pairs.
+		template <class T, class It>
+		void tellAdded(It first, It last) {
+			if (const auto* hook = addHook<T>()) {
+				for (auto it = first; it != last; ++it) {
+					hook->listener((*it).first, hook->context);
+				}
+			}
+		}
+
 		/// @brief Mapping: component type id -> sectors array (may group several component types).
 		std::vector<Memory::SectorsArray<ThreadSafe, Allocator>*> mComponentsArraysMap;
 
 		/// @brief Flat list of all unique sectors arrays for iteration/maintenance.
 		std::vector<Memory::SectorsArray<ThreadSafe, Allocator>*> mComponentsArrays;
+
+		/// @brief relation type id -> storage. Sparse: sized by the highest id this registry uses.
+		std::vector<std::unique_ptr<Relations::IRelationStorage>> mRelationStorages;
+		/// @brief Flat list of the storages that exist, for sweeps and validation.
+		std::vector<Relations::IRelationStorage*> mRelationList;
 
 		struct Dummy{};
 		/// Raised by clearAsync(), lowered by the update() that finds every array's own
@@ -1637,6 +1984,7 @@ namespace ecss {
 		std::atomic<bool> mPendingEntityClear{ false };
 		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> mEntitiesMutex;          ///< Protects entities container (ThreadSafe build).
 		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> componentsArrayMapMutex; ///< Protects component arrays map/list (ThreadSafe build).
+		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> mRelationsMutex;          ///< Protects the relation storage list (ThreadSafe build).
 	};
 
 	/**
@@ -2057,10 +2405,12 @@ namespace ecss {
 				&& mMainArray->template getDefragmentationSize<false>() == 0) {
 				constexpr size_t cap =
 					std::remove_reference_t<decltype(mMainArray->mAllocator)>::mChunkCapacity;
+				// Except the one an append on another thread is still building.
+				const size_t built = mMainArray->withoutUnbuiltTail(mSize);
 				size_t idx = 0;
-				for (size_t c = 0; c < mChunksCount && idx < mSize; ++c) {
+				for (size_t c = 0; c < mChunksCount && idx < built; ++c) {
 					T* p = reinterpret_cast<T*>(mChunksSnapshot[c]);
-					const size_t cnt = std::min(cap, mSize - idx);
+					const size_t cnt = std::min(cap, built - idx);
 					for (size_t i = 0; i < cnt; ++i) { func(p[i]); }
 					idx += cnt;
 				}
@@ -2116,14 +2466,16 @@ namespace ecss {
 			{
 				auto mainArr = arrays[getIndex<T>()];
 				mMainArray = mainArr;
+				// The hold first. Until it is taken the array may be compacted, and a size
+				// read before that counts slots the array no longer has -- each() would walk
+				// them, handing out components that were moved away or destroyed.
+				auto effectiveRanges = initRange(mainArr, ranges, getIndex<T>());
 				// No lock: the size, the chunk table and the dense view all come from
-				// lock-free snapshots, and pinning validates itself against the structural
-				// epoch rather than relying on the shared lock.
+				// lock-free snapshots, and the hold keeps what they describe where it is.
 				mSize = mainArr->template size<false>();
 				const auto chunks = mainArr->mAllocator.loadChunks();
 				mChunksSnapshot = chunks.chunks;
 				mChunksCount = chunks.count;
-				auto effectiveRanges = initRange(mainArr, ranges, getIndex<T>());
 				
 				// Determine iteration bounds
 				size_t startIdx = 0;
@@ -2177,7 +2529,7 @@ namespace ecss {
 			mIsGrouped = secondary.empty();
 		}
 		
-		/// @brief Initialize effective iteration ranges (and pin upper bound if thread-safe).
+		/// @brief Initialize effective iteration ranges, and hold the array if thread-safe.
 		Ranges<EntityId> initRange(Sectors* sectorsArray, const Ranges<EntityId>& _ranges, size_t i = 0) {
 			Ranges<EntityId> ranges = _ranges;
 
@@ -2189,8 +2541,10 @@ namespace ecss {
 				if constexpr (ThreadSafe) {
 					// A hold, not a pin: what iteration needs is that the array is not
 					// compacted, and a hold expresses exactly that without every thread
-					// piling onto one sector counter.
-					if (!ranges.empty() && sectorsArray->template size<false>() != 0) {
+					// piling onto one sector counter. Also when the array is empty: a secondary
+					// one with memory to spare may be added to while the view is open, and
+					// those components are handed out like any others.
+					if (!ranges.empty()) {
 						mHolds[i] = sectorsArray->holdStructure();
 					}
 				}

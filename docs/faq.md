@@ -28,7 +28,9 @@ A: Larger sectors increase memory touched per iteration and slow moves/defrag. K
 ### Q: Is it thread‑safe?
 A: Yes when using `Registry<true>`. Reads take **no lock**: lookups and iteration go through
 seqlock-published snapshots, so `hasComponent` and `each` cost the same as in the plain build
-and scale with threads (6.8x on eight). Structural writes take a unique lock; only the ones
+and scale with threads (6.8x on eight). The one wait a read can meet is short: a view being
+opened, or `hasComponent`, waits out a relocation of that same array already running on another
+thread, so that neither ever sees sectors half moved. Structural writes take a unique lock; only the ones
 that relocate sectors wait on pin counters, and appends do not wait at all.
 
 ---
@@ -109,12 +111,28 @@ shuffled ones, and ids collected from a view already are ascending.
 
 ---
 
+### Q: Can I add a component from one that is already stored?
+A: Copy it first: `const T value = *stored; reg.addComponent<T>(id, value);`. Passing `*stored`
+itself is read too late. An id that lands in the middle shifts the sectors after it, so the
+reference names a neighbour by then; overwriting an entity's component from itself reads it after
+it was destroyed. Debug builds stop with the reason, release builds do not check: the copy would
+otherwise be paid by every insert. An id above every id stored moves nothing and is safe, and so is
+overwriting one entity's component from another's. `CommandBuffer` copies when it records.
+
+---
+
 ### Q: How often should I call `update()`, and where?
 A: Once per frame is typical. In `Registry<true>` placement no longer matters: nothing in
 `update()` waits. Deferred erases destroy components in place, and compaction is attempted
 rather than awaited — an array something is iterating is skipped and picked up next call. So it
-is safe from anywhere, including inside a loop over a view, and calling it more than once is
-harmless: with nothing to do it costs about 3.5 ns for the whole registry.
+may be called from anywhere, including inside a loop over a view, and with nothing to do it
+costs about 3.5 ns for the whole registry.
+
+Do keep it to one call per frame. Each call also counts down the memory of replaced buffers,
+and the third one after a replacement frees it — whether or not a view opened before that is
+still walking it. One call inside a loop is fine; three, in a loop that also adds components of
+the type it iterates, are not. See
+[How long a snapshot lasts](architecture.md#how-long-a-snapshot-lasts).
 
 `Registry<false>` is different. There are no holds there to notice an open view, so `update()`
 compacts outright and moves sectors under anything already iterating. Call it between passes.
@@ -172,7 +190,7 @@ A: Fully supported. The system detects non‑trivial types at compile time and u
 
 - **Defragmentation**: Calls move constructor for each relocated element, then destructor on source.
 - **Shift operations** (insert in middle): Moves elements one‑by‑one in correct order (backwards for right‑shift to prevent overwrites).
-- **Copy**: Uses copy constructor for each element.
+- **Copy**: Uses copy constructor for each element. An array holding a component that has none is not copied: `std::logic_error`. Move it instead.
 - **Erase**: Calls destructor before marking dead.
 
 Types like `std::string`, `std::vector`, or custom RAII classes work correctly. Performance is lower than trivial types (no batch `memmove`), but correctness is guaranteed. Keep such types ungrouped unless locality gain outweighs the cost.

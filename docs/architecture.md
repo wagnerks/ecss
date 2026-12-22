@@ -43,7 +43,8 @@ hide:
    if array for T not present -> create/register
    place sector (or member) & mark alive bit
  destroyEntity(id):
-   mark bits dead (deferred)
+   tell the destroy listener -> destroy components in place, array by array
+   -> remove relations -> give the id back (last)
  update():
    free retired buffers past their grace period
    process deferred erasures (reclaim holes)
@@ -55,6 +56,28 @@ Batch forms exist for every step and are markedly cheaper than the per-entity on
 `takeEntities`, `insertBulk` / `addComponents`, `destroyEntities`, and `CommandBuffer` for
 recording changes during iteration and applying them after. See
 [Batching & Deferral](batching.md).
+
+### Whose id is it
+An id is a number that is used again. It goes back to the pool only after the last component and
+relation of its entity are gone, so whoever gets it next starts empty. What the library promises
+around that, in `Registry<true>`:
+
+| Situation | Promise |
+|-----------|---------|
+| `takeEntity()` while that id is being destroyed | Does not return it until the destruction is over |
+| One id twice in a `destroyEntities()` list | Destroyed once, and the listener told once |
+| An erase put off by a pin (`eraseAsync`), then the entity destroyed | The erase is dropped with it; the next owner of the id is not touched |
+| `clearAsync()` finishing over several `update()`s | Ids are given back only once every array is empty; entities made meanwhile are cleared with the rest |
+
+And what it leaves to the caller:
+
+- **One destroyer per entity.** `destroyEntity(id)` from two threads at once is not safe when a
+  third takes ids: the slower one may destroy the entity that was given the id meanwhile.
+- **Adding to an entity, or relating it, while another thread destroys it.** The component or the
+  edge may land after its array was already swept, and stays there for the next owner of the id.
+- **An id kept past its entity's death** -- in a variable, or in a recorded `CommandBuffer` --
+  names whoever has it now. `contains(id)` cannot tell the two apart.
+- **`clear()` while other threads take or destroy ids.** See `IdSet`.
 
 ---
 
@@ -77,10 +100,37 @@ Cost characteristics aim for branch‑lean loops: liveness mask test + (optional
 | Append | Unique lock only. Relocates nothing and names a sector that cannot be pinned yet, so no epoch and no wait |
 | Relocating change (middle insert / defrag / clear / copy) | Unique lock + wait for pins and holds to drain, always outside the lock |
 | In-place change (destroy / overwrite a member) | Unique lock + that one sector unpinned |
-| Reclamation | Retire old buffers, freed only after a grace period no reader can still be inside |
+| Reclamation | Retire old buffers, freed by the third `tick()` / `update()` after that (see below) |
 
 Pins and holds provide precise blocking: only the arrays actually being restructured wait, and
 only for readers of that array.
+
+### How long a snapshot lasts
+A lock-free reader loads a pointer to a table and then reads the table. Growing an array replaces
+its tables; the old ones are retired, and freed by the third `tick()` after that. `update()` ticks
+once per call. The count is of *calls*: it does not know whether anyone is still reading. So:
+
+> A reader must be done with what it loaded before the third `tick()` / `update()` that follows,
+> counting the calls of every thread.
+
+For a lookup (`hasComponent`, `contains`, `pinComponent`, a sparse read) that is a few
+instructions, and with one `update()` a frame it takes a thread held up for more than two frames
+inside one of them to break it. For what stays open longer it is yours to keep:
+
+| Reader | What it keeps | Until |
+|--------|---------------|-------|
+| A view | Ids, liveness words and the chunk table, as they were when it was opened. Its hold stops compaction, not growth | It is destroyed |
+| `pinComponent` | The chunk table, while it works out the address. The pin itself needs none of this: a sector never leaves its chunk while pinned | It returns |
+| `destroyEntity`, `destroyEntities`, `update`, `clear`, `defragment` | The list of arrays; registering a component type replaces it. These can take as long as a pin or a destructor does | They return |
+
+- Do not add to an array and call `update()` three times inside one loop over a view of it.
+- Call `update()` from one place per frame. Three systems calling it once each is a whole grace
+  period in one frame.
+- A view that lives across frames needs `setRetireGracePeriod()` set to more ticks than that.
+- Register component types at startup.
+
+The id set is outside this: its tables are kept until the registry dies, and so are the pin
+counters.
 
 ### What the guarantee covers
 
@@ -97,6 +147,10 @@ systems work at, a reader-writer lock per component type taken once per system.
     A thread that holds a view or a pin on an array and then makes a relocating change to *that
     array* waits for something only it could release. Debug builds assert and name the rule;
     release builds block. See [Batching & Deferral](batching.md).
+
+    A lock of your own closes the same circle through another thread: one holds the lock and adds
+    a component that has to wait for the views, the other has a view open and wants the lock.
+    Take such a lock before the view, not inside the loop over it, as `access<>` does.
 
 ---
 
@@ -144,6 +198,15 @@ registry uses a small fraction of the process's types.
 ## 9. Error Handling Philosophy
 - Debug builds: assertions (invalid id, duplicate grouping, out‑of‑bounds, conflicting layouts).
 - Release builds: assume validated usage to minimize checks (fewer branches in inner loops).
+- What would corrupt memory quietly is refused in every build:
+    - at compile time: a component with `alignas` past `alignof(std::max_align_t)` (8 on MSVC,
+      16 on most others), a sector larger than 64 KB, a pointer or reference as a component;
+    - `std::logic_error`: copying an array that holds a component with no copy constructor;
+    - `std::bad_alloc`: no memory for a chunk or a table.
+- `Registry` and the inserting members of `SectorsArray` are `noexcept`, so an exception there --
+  one of these, or from a component's constructor -- ends the program. Copying a `SectorsArray`
+  directly lets it through: a refused copy leaves the destination as it was, one that fails half
+  way leaves it empty.
 
 ---
 
@@ -182,7 +245,7 @@ The system automatically detects component triviality at compile time via `Secto
 |-----------|--------------|-------------------|
 | Defragmentation | `memmove` (batch) | Per‑element move ctor + dtor |
 | Shift (insert middle) | `memmove` (batch) | Per‑element move (reverse order for right‑shift) |
-| Copy array | `memcpy` (batch) | Per‑element copy ctor |
+| Copy array | `memcpy` (batch) | Per‑element copy ctor; refused if a component alive in it has none |
 | Move array | Pointer swap | Pointer swap (same) |
 | Erase | Mark dead bit | Mark dead + dtor call |
 
@@ -201,6 +264,11 @@ The system automatically detects component triviality at compile time via `Secto
 
 > **Non‑trivial types are fully supported**: `std::string`, `std::vector`, custom RAII types all work correctly. The system properly invokes constructors/destructors during all structural operations (copy, move, defragment, shift). Performance is lower than trivial types but correctness is guaranteed.
 
+### What a component type must be
+- **Movable, and the move must not throw.** Relocation moves sectors in place and has no way back; a move that throws ends the program.
+- **Not necessarily copyable.** Move-only components can be added, moved in, relocated, and moved with their array. Copying the array throws `std::logic_error` if any is alive -- also for a type whose bytes could be copied but whose copy constructor is deleted.
+- **Aligned to no more than `std::max_align_t`.** Chunks come from `calloc`. For SIMD data, store it unaligned and load it with the unaligned instructions, or keep a handle to aligned storage of your own.
+
 ---
 
 ## 13. Configuration Points
@@ -216,7 +284,8 @@ The system automatically detects component triviality at compile time via `Secto
   counts how long a reader might still hold a buffer, not how many views have opened since.
 - `Registry::setRetireGracePeriod(ticks)` sets that period for every array it owns, including
   ones registered later. Fixed at zero in the non-thread-safe build, where there are no
-  lock-free readers to outlive.
+  lock-free readers to outlive. It counts calls to `tick()` / `update()` from any thread, not
+  frames and not readers -- see [How long a snapshot lasts](#how-long-a-snapshot-lasts).
 
 ---
 

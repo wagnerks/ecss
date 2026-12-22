@@ -26,6 +26,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <shared_mutex>
 #include <thread>
 #include <utility>
@@ -361,6 +365,12 @@ namespace detail {
 			storeView(size_.load(std::memory_order_relaxed));
 		}
 
+		/// @brief Make room for @p newCapacity, growing by half at least: a reservation to the exact
+		///        size copies both arrays again on every batch that follows.
+		FORCE_INLINE void reserveToGrow(size_t newCapacity) {
+			if (newCapacity > ids.capacity()) { reserve(std::max(newCapacity, ids.capacity() + ids.capacity() / 2)); }
+		}
+
 		FORCE_INLINE void clear(size_t actualSize) {
 			ids.clear();
 			isAlive.clear();
@@ -450,6 +460,10 @@ namespace detail {
 		FORCE_INLINE void reserve(size_t newCapacity) {
 			ids.reserve(newCapacity);
 			isAlive.reserve(newCapacity);
+		}
+
+		FORCE_INLINE void reserveToGrow(size_t newCapacity) {
+			if (newCapacity > ids.capacity()) { reserve(std::max(newCapacity, ids.capacity() + ids.capacity() / 2)); }
 		}
 
 		FORCE_INLINE void clear(size_t) {
@@ -1298,6 +1312,8 @@ public:
 	}
 
 	/// @brief Block compaction of this array for as long as the returned object lives.
+	/// A structural change already running is waited out first, so what is read under the hold is
+	/// the array before it or after it, never the middle.
 	/// Use this, not a pin, when the point is "do not move things", not "leave this sector".
 	/// @thread_safety Internally synchronized. Cheaper than a pin and per thread rather than per
 	///                sector. While one lives no sector in this array may be relocated -- so every
@@ -1307,7 +1323,11 @@ public:
 		// Same courtesy the pin path pays: a few threads building views in a loop would
 		// otherwise keep the array permanently held and compaction would never run.
 		yieldToWriters();
-		return StructuralHold(mPinsCounter);
+		StructuralHold hold(mPinsCounter);
+		// A change that begins from here on sees the hold and stands back. One already running
+		// may have looked before the hold was there, and it is moving sectors right now.
+		waitOutRelocation();
+		return hold;
 	}
 
 	// ==================== Erase & maintenance ====================
@@ -1335,6 +1355,8 @@ public:
 	///                obtained from a view that is still open is exactly the deadlock case.
 	///
 	///                The deferred counterpart, safe from anywhere, is eraseAsync().
+	/// @return the sector after the erased one: in its place if the gap was closed, else past the
+	///         dead slot it left.
 	template<bool TS = ThreadSafe>
 	Iterator erase(Iterator it, bool defragment = false) noexcept {
 		auto idx = it.linearIndex();
@@ -1342,12 +1364,12 @@ public:
 			return exclusiveWhenQuiescent([&] {
 				if (idx >= sizeImpl()) return it;
 				eraseRangeImpl(idx, 1, defragment);
-				return Iterator(this, idx);
+				return Iterator(this, defragment ? idx : idx + 1);
 			});
 		} else {
 			if (idx >= sizeImpl()) return it;
 			eraseRangeImpl(idx, 1, defragment);
-			return Iterator(this, idx);
+			return Iterator(this, defragment ? idx : idx + 1);
 		}
 	}
 
@@ -1389,6 +1411,7 @@ public:
 
 		auto lock = writeLock();
 		StructuralEdit edit(*this);
+		Relocation moving(*this);
 		// Re-checked after the epoch is published, as everywhere else.
 		if (mPinsCounter.hasAnyPins()) { return false; }
 
@@ -1403,8 +1426,11 @@ public:
 	void eraseAsync(SectorId id, size_t count = 1) requires(ThreadSafe) {
 		// Note: Uses shared_lock for initial lookup, unique_lock for actual modification.
 		// Early exit optimization if sector not found. Element deletion may be deferred.
-		for (auto i = id; i < id + count; ++i) {
-			eraseAsyncImpl(i);
+		// Ids past the sparse map are not here, and INVALID_ID is one of them.
+		const size_t capacity = mSparseMap.capacity();
+		const size_t last = id < capacity ? id + std::min(count, capacity - id) : 0;
+		for (size_t i = id; i < last; ++i) {
+			eraseAsyncImpl(static_cast<SectorId>(i));
 		}
 	}
 
@@ -1465,10 +1491,26 @@ public:
 	template<bool TS = ThreadSafe>
 	uint32_t getIsAlive(SectorId id) const {
 		enforceTSMode<TS>();
-		const auto idx = findLinearIdxImpl(id);
-		// loadAliveWord, not isAliveAt: the latter dereferences the live vector, which a
-		// concurrent push_back may be reallocating. The seqlock snapshot is bounds-checked.
-		return idx != INVALID_IDX ? loadAliveWord<ThreadSafe>(idx) : 0;
+		return aliveWordOf(id);
+	}
+
+	/// @brief The liveness word of sector @p id, 0 if it is not here.
+	///
+	/// Two reads, the place and the word at that place, and a sector moved between them would
+	/// answer with its neighbour's: "no" for a component that was there all along. So the move
+	/// epoch is read around them -- two plain loads while nothing is on the move.
+	/// @thread_safety Internally synchronized. Takes no lock; waits only while sectors of this
+	///                array are changing places.
+	FORCE_INLINE uint32_t aliveWordOf(SectorId id) const noexcept {
+		if constexpr (ThreadSafe) {
+			const auto epoch = mMoveEpoch.load(std::memory_order_acquire);
+			const uint32_t alive = sampleAliveWord(id);
+			std::atomic_thread_fence(std::memory_order_acquire);
+			const auto after = mMoveEpoch.load(std::memory_order_relaxed);
+			if (((after ^ epoch) | (epoch & 1ull)) == 0) [[likely]] { return alive; } // the same, and even
+			return aliveWordAfterMove(id);
+		}
+		else { return sampleAliveWord(id); }
 	}
 
 	/// @thread_safety Caller must ensure exclusive access. Hands out a reference into the live
@@ -1522,6 +1564,15 @@ public:
 	/// @thread_safety Internally synchronized. One atomic load. A count, not a promise: another
 	///                thread may add or destroy before you act on it.
 	template<bool TS = ThreadSafe> size_t size() const { enforceTSMode<TS>(); return sizeImpl(); }
+
+	/// @brief How many of the first @p count slots carry a finished sector.
+	/// An append publishes its slot before it builds the component, so the last one may still be
+	/// on the way. Appends run one at a time: it is the only one that can be.
+	/// @thread_safety Internally synchronized. Lock-free: one load of a published snapshot.
+	size_t withoutUnbuiltTail(size_t count) const noexcept {
+		if constexpr (ThreadSafe) { return count && loadAliveWord<true>(count - 1) == 0 ? count - 1 : count; }
+		else { return count; }
+	}
 	/// @thread_safety Internally synchronized. One atomic load. @see size()
 	template<bool TS = ThreadSafe> bool empty() const { enforceTSMode<TS>(); return sizeImpl() == 0; }
 	/// @thread_safety Internally synchronized. Takes the write lock and returns the chunks past
@@ -1541,12 +1592,13 @@ public:
 	///                The deferred way to ask for this from anywhere, including from inside a
 	///                loop over a view, is clearAsync().
 	template<bool TS = ThreadSafe> void clear() {
-		if constexpr (TS && ThreadSafe) { exclusiveWhenQuiescent([&] { clearImpl(); }); }
-		else { clearImpl(); }
 		// A clearAsync() still waiting for a free frame has just had its wish granted.
 		// Leaving the flag set sends the next maintenance pass through a write lock and a
-		// published structural epoch to clear an array that is already empty.
-		mHasPendingClear.store(false, std::memory_order_release);
+		// published structural epoch to clear an array that is already empty. Taken back under
+		// the lock: after it, another thread may have added something and asked again.
+		const auto clearNow = [&] { clearImpl(); mHasPendingClear.store(false, std::memory_order_release); };
+		if constexpr (TS && ThreadSafe) { exclusiveWhenQuiescent(clearNow); }
+		else { clearNow(); }
 	}
 
 	// ==================== Defragmentation ====================
@@ -1565,13 +1617,47 @@ public:
 	///                if anything is pinned or held it returns without compacting, and the work is
 	///                left for a later call. Safe to call on a schedule from a busy frame.
 	template<bool TS = ThreadSafe>
-	void tryDefragment() { TS_GUARD_S(TS && ThreadSafe, UNIQUE, if (mPinsCounter.hasAnyPins()) return;, defragmentImpl();); }
+	void tryDefragment() {
+		enforceTSMode<TS>();
+		if constexpr (TS && ThreadSafe) { tryDefragmentImpl(); }
+		else { defragmentImpl(); }
+	}
+
+	/// @brief Destroy everything in the sector at @p linearIdx, in place.
+	///
+	/// The one way a whole sector dies without the array moving, so what has to be true
+	/// afterwards is settled here: a slot is counted as dead once, however many calls agree
+	/// that it is, and an erase that was put off for this sector is off the queue. The queue
+	/// names a sector by id, and once the sector is dead the id may go to a new entity -- the
+	/// wish was about the old one.
+	/// @thread_safety Caller must ensure exclusive access: the write lock, and that sector
+	///                unpinned. The body given to exclusiveWhenUnpinned() has both.
+	void destroySectorAt(size_t linearIdx) {
+		auto& alive = mDenseArrays.isAliveAt(linearIdx);
+		if (Sector::isSectorAlive(alive)) {
+			Sector::destroySectorData<ThreadSafe>(mAllocator.at(linearIdx), alive, getLayout());
+			incDefragmentSize();
+		}
+		dropPendingErase(mDenseArrays.idAt(linearIdx));
+	}
+
+	/// @brief Destroy one component of the sector at @p linearIdx, in place. @see destroySectorAt()
+	/// @thread_safety Caller must ensure exclusive access, as destroySectorAt().
+	void destroyMemberAt(size_t linearIdx, const LayoutData& layout) {
+		auto& alive = mDenseArrays.isAliveAt(linearIdx);
+		const auto before = alive;
+		Sector::destroyMember<ThreadSafe>(mAllocator.at(linearIdx), alive, layout);
+		if (before != alive && !Sector::isSectorAlive(alive)) {
+			incDefragmentSize();
+			dropPendingErase(mDenseArrays.idAt(linearIdx));
+		}
+	}
 
 	/// @thread_safety Internally synchronized. One relaxed increment of the dead-slot counter.
 	void incDefragmentSize(uint32_t count = 1) { mDefragmentSize.fetch_add(count, std::memory_order_relaxed); }
 
 	/// @thread_safety Internally synchronized. One relaxed load.
-	template<bool TS = ThreadSafe> auto getDefragmentationSize() const { enforceTSMode<TS>(); return mDefragmentSize.load(std::memory_order_relaxed); }
+	template<bool TS = ThreadSafe> auto getDefragmentationSize() const { enforceTSMode<TS>(); return mDefragmentSize.load(kCountOrder); }
 	/// @thread_safety Internally synchronized. Two relaxed loads; the ratio may be a hair stale.
 	template<bool TS = ThreadSafe> auto getDefragmentationRatio() const {
 		enforceTSMode<TS>();
@@ -1597,8 +1683,8 @@ public:
 	 * Call this once per frame/update cycle. Memory blocks that have waited
 	 * the full grace period (default 3 ticks) will be freed.
 	 * 
-	 * This is safe to call while iterators may be active - only sufficiently
-	 * old memory (older than grace period) will be freed.
+	 * This is safe to call while iterators may be active, as long as none of them outlives
+	 * the grace period. It counts calls and does not look at who is still reading.
 	 * 
 	 * @note In non-thread-safe mode there is no grace period, so memory is already freed
 	 *       as it is released and this is a no-op returning zero. It stays callable so
@@ -1619,13 +1705,15 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p data must not be a component of this array that the call itself moves or replaces.
+	///          @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe>
 	std::remove_cvref_t<T>* insert(SectorId sectorId, T&& data) noexcept {
 		using U = std::remove_cvref_t<T>;
 		if constexpr (TS && ThreadSafe) {
 			return exclusiveForInsert(sectorId, [&](size_t pos) {
 				return writeMemberImpl<T>(pos, std::forward<T>(data));
-			});
+			}, [&] { refuseOwnComponent<U>(sectorId, data); });
 		} else {
 			return insertImpl(sectorId, std::forward<T>(data));
 		}
@@ -1639,12 +1727,14 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p args must not refer to a component of this array that the call itself moves or
+	///          replaces. @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe, class... Args>
 	T* emplace(SectorId sectorId, Args&&... args) noexcept {
 		if constexpr (TS && ThreadSafe) {
 			return exclusiveForInsert(sectorId, [&](size_t pos) {
 				return emplaceMemberImpl<T>(pos, std::forward<Args>(args)...);
-			});
+			}, [&] { refuseOwnComponent<T>(sectorId, args...); });
 		} else {
 			return emplaceImpl<T>(sectorId, std::forward<Args>(args)...);
 		}
@@ -1658,6 +1748,8 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p args must not refer to a component of this array that the call itself moves or
+	///          replaces. @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe, class... Args>
 	T* push(SectorId sectorId, Args&&... args) noexcept {
 		if constexpr (sizeof...(Args) == 1 && (std::is_same_v<std::remove_cvref_t<Args>, T> && ...)) {
@@ -1668,6 +1760,9 @@ public:
 	}
 
 	/// @brief Bulk insert. Each *it yields a pair-like {SectorId, C}.
+	///
+	/// The components are built from (*it).second: copied from an ordinary iterator, moved from a
+	/// std::move_iterator. The range is walked more than once.
 	///
 	/// Ids may arrive in any order and may fall anywhere in the range already stored; an id
 	/// that is already present is overwritten. Reserves once and publishes the dense view
@@ -1686,8 +1781,20 @@ public:
 	///                add many ids at once -- one wait instead of one per id.
 	template<typename C, typename It, bool TS = ThreadSafe>
 	void insertBulk(It first, It last) noexcept {
-		if constexpr (TS && ThreadSafe) { exclusiveWhenQuiescent([&] { insertBulkImpl<C>(first, last); }); }
-		else { insertBulkImpl<C>(first, last); }
+		if (first == last) { return; }
+		const BulkShape shape = measureBulk(first, last);
+		if constexpr (TS && ThreadSafe) {
+			// Whether it is an append is only certain under the lock, as for a single insert.
+			if (shape.ascending) {
+				auto lock = writeLock();
+				if (isAppendImpl(shape)) { appendBulkImpl<C>(first, last, shape); return; }
+			}
+			exclusiveWhenQuiescent([&] {
+				if (mHasPendingErase.load(std::memory_order_relaxed)) [[unlikely]] { processPendingErasesImpl(); }
+				insertBulkImpl<C>(first, last, shape);
+			});
+		}
+		else { insertBulkImpl<C>(first, last, shape); }
 	}
 
 	/// @thread_safety Internally synchronized. Nothing here waits. The queued erases destroy
@@ -1758,6 +1865,7 @@ public:
 
 		auto lock = writeLock();
 		StructuralEdit edit(*this);
+		Relocation moving(*this);
 		// Re-checked after the epoch is published, as everywhere else: a pin taken in between
 		// observes the odd epoch and retries, so it cannot be live across the relocation.
 		if (mPinsCounter.hasAnyPins()) {
@@ -1800,6 +1908,32 @@ public:
 		StructuralEdit& operator=(const StructuralEdit&) = delete;
 
 		const SectorsArray& arr;
+	};
+
+	/// @brief RAII publication of "sectors are being moved", for those who look without a pin.
+	///
+	/// A hold and hasComponent() do not care about a sector changed in place, only about sectors
+	/// changing places. So this is separate from the epoch above, and the same handshake: it is
+	/// published before the writer's last look at the holds, and a hold is published before its
+	/// owner looks here. Made under the write lock; one inside another counts as one.
+	struct Relocation {
+		explicit Relocation(const SectorsArray& owner) noexcept : arr(owner) {
+			if constexpr (ThreadSafe) {
+				nested = (arr.mMoveEpoch.load(std::memory_order_relaxed) & 1ull) != 0;
+				if (nested) { return; }
+				arr.mMover.store(Threads::PinCounters::threadTag(), std::memory_order_relaxed);
+				arr.mMoveEpoch.fetch_add(1, std::memory_order_seq_cst); // odd: sectors on the move
+				std::atomic_thread_fence(std::memory_order_release);
+			}
+		}
+		~Relocation() {
+			if constexpr (ThreadSafe) { if (!nested) { arr.mMoveEpoch.fetch_add(1, std::memory_order_release); } }
+		}
+		Relocation(const Relocation&) = delete;
+		Relocation& operator=(const Relocation&) = delete;
+
+		const SectorsArray& arr;
+		bool nested = false;
 	};
 
 	// ==================== Write-lock acquisition helpers ====================
@@ -1894,6 +2028,7 @@ public:
 			mPinsCounter.waitUntilQuiescent();
 			auto lock = writeLock();
 			StructuralEdit edit(*this);
+			Relocation moving(*this);
 			if (!mPinsCounter.hasAnyPins()) {
 				return std::forward<Fn>(fn)();
 			}
@@ -1902,16 +2037,30 @@ public:
 
 	/// @brief Acquire (or reuse) the slot for @p sectorId and run @p fn(linearIdx) on it.
 	///
+	/// @p check runs under the lock before anything is moved or replaced; an append does neither
+	/// and skips it.
+	///
 	/// Appends and overwrites only need the target sector unpinned. A middle insert also
 	/// shifts every following sector, so it additionally needs quiescence -- but that is
-	/// only discoverable under the lock, hence the two-tier retry: tryAcquireSlotImpl
-	/// declines with INVALID_IDX and the wait happens after the lock is released.
+	/// only discoverable under the lock, hence the two tiers: tryAcquireSlotImpl declines with
+	/// kNoSlot, the lock is released, and the insert goes the way of every other change that
+	/// moves sectors.
 	/// @thread_safety Internally synchronized; blocks. Two tiers, because how much it must wait for is
 	///                only knowable under the lock. An append or an overwrite of an existing id
 	///                proceeds immediately; an id landing in the middle needs the array quiescent,
 	///                and that wait happens after the lock is dropped.
-	template<typename Fn>
-	auto exclusiveForInsert(SectorId sectorId, Fn&& fn) requires(ThreadSafe) {
+	template<typename Fn, typename Check>
+	auto exclusiveForInsert(SectorId sectorId, Fn&& fn, Check&& check) requires(ThreadSafe) {
+		const auto place = [&] {
+			check();
+			if (mHasPendingErase.load(std::memory_order_relaxed)) [[unlikely]] { erasePutOff(sectorId); }
+			return tryAcquireSlotImpl(sectorId);
+		};
+		const auto write = [&](AcquiredSlot slot) {
+			auto* component = fn(slot.pos);
+			if (slot.dead) { uncountDeadSlot(); }
+			return component;
+		};
 		for (;;) {
 			bool blockedByOtherSectors = false;
 			{
@@ -1936,9 +2085,8 @@ public:
 				// second sees the other, so a pin validated in between cannot survive this.
 				StructuralEdit edit(*this);
 				if (mPinsCounter.canMoveSector(sectorId)) {
-					const auto pos = tryAcquireSlotImpl(sectorId);
-					if (pos != kNoSlot) {
-						return fn(pos);
+					if (const auto slot = place(); slot.pos != kNoSlot) {
+						return write(slot);
 					}
 					// Declined: a middle insert with something pinned somewhere else.
 					blockedByOtherSectors = true;
@@ -1948,13 +2096,12 @@ public:
 			// Waiting is now the exception rather than the entry condition -- an uncontended
 			// insert never announces writer intent at all. It still happens outside the lock:
 			// blocking on a pin while holding it deadlocks every pin holder that needs the
-			// shared lock again.
+			// shared lock again. The intent stays announced until the insert is done: taken back
+			// between the wait and the lock, it let in every reader it had held off.
 			if (blockedByOtherSectors) {
-				mPinsCounter.waitUntilQuiescent();
+				return exclusiveWhenQuiescent([&] { return write(place()); });
 			}
-			else {
-				mPinsCounter.waitUntilChangeable(sectorId);
-			}
+			mPinsCounter.waitUntilChangeable(sectorId);
 		}
 	}
 
@@ -2014,7 +2161,13 @@ private:
 		mAllocator.mBin.setGracePeriod(ticks);
 	}
 
-	FORCE_INLINE size_t sizeImpl() const { return mSize.load(std::memory_order_relaxed); }
+	/// What a counter read without the lock is read with. Acquire is a plain load on x86-64, but
+	/// one the compiler may move nothing across, which a loop of the single-threaded build pays for.
+	static constexpr std::memory_order kCountOrder = ThreadSafe ? std::memory_order_acquire : std::memory_order_relaxed;
+
+	/// Paired with the release in appendSlotImpl(): the sectors before the last one counted are
+	/// built and visible to whoever reads this without the lock.
+	FORCE_INLINE size_t sizeImpl() const { return mSize.load(kCountOrder); }
 
 public:
 	/// @brief Sector data address for a linear index, read through the chunk snapshot.
@@ -2078,6 +2231,42 @@ private:
 		for (int spins = 0; spins < kWriterYields && mPinsCounter.writersWaiting(); ++spins) {
 			std::this_thread::yield();
 		}
+	}
+
+	/// @brief Wait until the sectors being moved now, if any are, have arrived.
+	/// Whoever moves them has the lock and never waits for a pin or a hold under it, so it ends.
+	/// The thread that moves them does not wait for itself.
+	FORCE_INLINE void waitOutRelocation() const requires(ThreadSafe) {
+		const auto epoch = mMoveEpoch.load(std::memory_order_seq_cst);
+		if ((epoch & 1ull) == 0 || isMovingHere()) [[likely]] { return; }
+		for (int spins = 0; mMoveEpoch.load(std::memory_order_acquire) == epoch; ++spins) {
+			if (spins < kWriterYields) { cpuRelax(); }
+			else { std::this_thread::yield(); }
+		}
+	}
+
+	/// @brief The two reads of aliveWordOf(), whatever happens between them.
+	FORCE_INLINE uint32_t sampleAliveWord(SectorId id) const noexcept {
+		const auto idx = findLinearIdxImpl(id);
+		return idx != INVALID_IDX ? loadAliveWord<ThreadSafe>(idx) : 0;
+	}
+
+	/// @brief The rest of aliveWordOf(), when sectors were being moved. Out of line: inlined, the
+	///        registers it needs are saved and restored by every call that never comes here.
+	ECSS_NOINLINE uint32_t aliveWordAfterMove(SectorId id) const noexcept requires(ThreadSafe) {
+		for (;;) {
+			waitOutRelocation();
+			const auto epoch = mMoveEpoch.load(std::memory_order_acquire);
+			const uint32_t alive = sampleAliveWord(id);
+			if ((epoch & 1ull) && isMovingHere()) { return alive; }
+			std::atomic_thread_fence(std::memory_order_acquire);
+			if ((epoch & 1ull) == 0 && mMoveEpoch.load(std::memory_order_relaxed) == epoch) { return alive; }
+		}
+	}
+
+	/// @brief Whether an odd move epoch just read is this thread's own.
+	bool isMovingHere() const noexcept {
+		return mMover.load(std::memory_order_relaxed) == Threads::PinCounters::threadTag();
 	}
 
 	[[nodiscard]] PinnedSector pinSectorImpl(SectorId id) const requires(ThreadSafe) {
@@ -2195,11 +2384,25 @@ private:
 	/// @brief Sentinel returned by tryAcquireSlotImpl when the caller must retry.
 	static constexpr size_t kNoSlot = static_cast<size_t>(INVALID_IDX);
 
+	/// @brief A slot to write a component into, and whether it is counted as dead until then.
+	struct AcquiredSlot { size_t pos; bool dead; };
+
+	bool isDeadAt(size_t pos) const { return !Sector::isSectorAlive(mDenseArrays.isAliveAt(pos)); }
+
+	/// @brief A slot counted as dead has its component now: an id that dies and is reused in its
+	///        place, as ids are, leaves nothing to compact. After the component is built and not
+	///        before, because at zero each() walks an array without looking at the liveness words.
+	/// @thread_safety Caller must ensure exclusive access: the write lock.
+	void uncountDeadSlot() {
+		const auto dead = mDefragmentSize.load(std::memory_order_relaxed);
+		if (dead) { mDefragmentSize.store(dead - 1, std::memory_order_release); }
+	}
+
 	/// @brief Place @p sectorId at the end. Caller has established that it belongs there.
 	size_t appendSlotImpl(SectorId sectorId, size_t sz) {
 		mDenseArrays.pushBack(sectorId, 0);
 		mSparseMap.set(sectorId, static_cast<uint32_t>(sz));
-		mSize.store(sz + 1, std::memory_order_relaxed);
+		mSize.store(sz + 1, std::memory_order_release);
 		mDenseArrays.storeView(sz + 1);
 		return sz;
 	}
@@ -2228,18 +2431,18 @@ private:
 
 	/// @brief Blocking slot acquisition for callers that already own the quiescence
 	///        precondition (non-thread-safe builds, and TS=false explicit-lock paths).
-	size_t acquireSlotImpl(SectorId sectorId) {
-		const auto pos = tryAcquireSlotImpl(sectorId);
+	AcquiredSlot acquireSlotImpl(SectorId sectorId) {
+		const auto slot = tryAcquireSlotImpl(sectorId);
 		// tryAcquireSlotImpl only declines when a middle insert would shift sectors while
 		// pins are live. Reaching that here means the caller took the write lock without
 		// establishing quiescence first -- see exclusiveForInsert / exclusiveWhenQuiescent.
-		assert(pos != kNoSlot && "insert would relocate pinned sectors; caller must establish quiescence");
-		return pos;
+		assert(slot.pos != kNoSlot && "insert would relocate pinned sectors; caller must establish quiescence");
+		return slot;
 	}
 
 	/// @brief Acquire the linear slot for @p sectorId, or kNoSlot if the insert would have
 	///        to relocate sectors while some are pinned (caller waits and retries).
-	size_t tryAcquireSlotImpl(SectorId sectorId) {
+	AcquiredSlot tryAcquireSlotImpl(SectorId sectorId) {
 		// Expand sparse map if needed
 		if (sectorId >= mSparseMap.capacity()) [[unlikely]] {
 			mSparseMap.resize(static_cast<size_t>(sectorId) + 1);
@@ -2247,7 +2450,7 @@ private:
 
 		// Check if already exists (thread-safe read)
 		if (const auto existing = mSparseMap.findIdx(sectorId); existing != INVALID_IDX) [[unlikely]] {
-			return existing;
+			return { existing, isDeadAt(existing) };
 		}
 
 		// Ensure chunk memory available
@@ -2258,7 +2461,7 @@ private:
 		const bool isAppend = (pos == 0) || (sectorId > mDenseArrays.idAt(pos - 1));
 
 		if (isAppend) [[likely]] {
-			return appendSlotImpl(sectorId, sz);
+			return { appendSlotImpl(sectorId, sz), false };
 		}
 
 		const size_t insertPos = findInsertPositionImpl(sectorId, pos);
@@ -2270,22 +2473,20 @@ private:
 		// would clear the sparse entry on behalf of the *dead* twin, orphaning the live
 		// sector -- present when iterating, absent from every lookup.
 		if (insertPos < pos && mDenseArrays.idAt(insertPos) == sectorId) [[unlikely]] {
-			if (!Sector::isSectorAlive(mDenseArrays.isAliveAt(insertPos))) {
-				// The slot was counted as fragmentation when it died; it is live again.
-				auto dead = mDefragmentSize.load(std::memory_order_relaxed);
-				if (dead) { mDefragmentSize.store(dead - 1, std::memory_order_relaxed); }
-			}
 			mSparseMap.set(sectorId, static_cast<uint32_t>(insertPos));
-			return insertPos;
+			return { insertPos, isDeadAt(insertPos) };
 		}
 
 		// Genuine middle insert: shiftRightImpl relocates every sector from insertPos on,
 		// so nothing at all may be pinned. Decline instead of waiting here -- we hold the
 		// write lock, and blocking on pins under it deadlocks any pin holder that needs
 		// the shared lock again.
+		Relocation moving(*this);
 		if constexpr (ThreadSafe) {
-			if (mPinsCounter.hasAnyPins()) {
-				return kNoSlot;
+			// Not asked again of a caller that has settled it: what is counted by now belongs to
+			// a reader that stands waiting for the move to end, and declining would lose the insert.
+			if (!moving.nested && mPinsCounter.hasAnyPins()) {
+				return { kNoSlot, false };
 			}
 		}
 
@@ -2303,7 +2504,19 @@ private:
 
 		mDenseArrays.storeView(sizeImpl());
 
-		return insertPos;
+		// Until its component is built the slot is a dead one, and each() counts on that.
+		if constexpr (ThreadSafe) { incDefragmentSize(); }
+		return { insertPos, ThreadSafe };
+	}
+
+	bool hasDeadSlots() const { return mDefragmentSize.load(std::memory_order_relaxed) != 0; }
+
+	/// @brief Point the map at the new place @p idx of the sector @p id. An id that was erased and
+	///        only waits for compaction is not in the map, and moving its slot does not put it
+	///        back; with no slot dead there is none to look out for.
+	FORCE_INLINE void repointImpl(SectorId id, size_t idx, bool anyDead) {
+		if (anyDead && mSparseMap.findIdx(id) == INVALID_IDX) { return; }
+		mSparseMap.set(id, static_cast<uint32_t>(idx));
 	}
 
 	void shiftRightImpl(size_t from, size_t count) {
@@ -2326,12 +2539,13 @@ private:
 		}
 
 		// Shift metadata and update sparse map with new pointers
+		const bool anyDead = hasDeadSlots();
 		for (size_t i = oldSize + count - 1; i >= from + count; --i) {
 			mDenseArrays.setIdAt(i, mDenseArrays.idAt(i - count));
 			if (getLayout()->isTrivial()) {
 				mDenseArrays.setAliveAt(i, mDenseArrays.isAliveAt(i - count));
 			}
-			mSparseMap.set(mDenseArrays.idAt(i), static_cast<uint32_t>(i));
+			repointImpl(mDenseArrays.idAt(i), i, anyDead);
 		}
 	}
 
@@ -2356,18 +2570,72 @@ private:
 		}
 
 		// Shift metadata and update sparse map with new pointers
+		const bool anyDead = hasDeadSlots();
 		for (size_t i = from - count; i < from - count + tail; ++i) {
 			mDenseArrays.setIdAt(i, mDenseArrays.idAt(i + count));
 			if (getLayout()->isTrivial()) {
 				mDenseArrays.setAliveAt(i, mDenseArrays.isAliveAt(i + count));
 			}
-			mSparseMap.set(mDenseArrays.idAt(i), static_cast<uint32_t>(i));
+			repointImpl(mDenseArrays.idAt(i), i, anyDead);
 		}
 	}
 
+	/// @brief Debug builds stop, with the reason on stderr, when writing T for @p sectorId would
+	///        move or destroy something an argument refers to before it has been read.
+	///
+	/// An id that lands in the middle shifts every sector after it, so a reference to a component
+	/// stored there names its neighbour by the time it is read. Overwriting destroys the old value
+	/// first, so a component cannot be built from itself either. Everything else is sound: an
+	/// append moves nothing, sectors before the insert position stay where they are, and one
+	/// entity's component may be overwritten from another's.
+	///
+	/// Release builds do not check and do not copy: the way out is one copy by the caller who
+	/// needs it, where a copy in here would be paid by every insert.
+	///
+	/// Only what an argument refers to is seen, not what a pointer passed by value points at.
+	template<typename T, typename... Args>
+	void refuseOwnComponent([[maybe_unused]] SectorId sectorId, [[maybe_unused]] const Args&... args) const {
+#ifndef NDEBUG
+		if constexpr (sizeof...(Args) != 0) {
+			const auto refusePartsIn = [&](const std::byte* begin, size_t bytes) {
+				const auto from = reinterpret_cast<std::uintptr_t>(begin);
+				if (((reinterpret_cast<std::uintptr_t>(std::addressof(args)) - from < bytes) || ...)) { reportOwnComponent(); }
+			};
+
+			if (sectorId < mSparseMap.capacity()) {
+				if (const auto live = mSparseMap.findIdx(sectorId); live != INVALID_IDX) {
+					refusePartsIn(mAllocator.at(live) + getLayoutData<T>().offset, sizeof(T));
+					return;
+				}
+			}
+
+			const auto count = sizeImpl();
+			auto moved = findInsertPositionImpl(sectorId, count);
+			if (moved < count && mDenseArrays.idAt(moved) == sectorId) { return; }   // a dead entry is reused in place
+			while (moved < count) {
+				const auto run = std::min(count - moved, Allocator::mChunkCapacity - (moved & (Allocator::mChunkCapacity - 1)));
+				refusePartsIn(mAllocator.at(moved), run * getLayout()->getTotalSize());
+				moved += run;
+			}
+		}
+#endif
+	}
+
+#ifndef NDEBUG
+	[[noreturn]] static void reportOwnComponent() {
+		std::fprintf(stderr,
+			"ecss: a component is being added from a reference to one stored in the same array,\n"
+			"      and adding it moves or destroys that one before it is read.\n"
+			"      Copy the value first: const T value = *stored; reg.addComponent<T>(id, value).\n");
+		std::fflush(stderr);
+		assert(false && "ecss: component added from its own array (see stderr)");
+		std::abort();
+	}
+#endif
+
 	/// @brief Store @p data into an already-acquired slot.
 	template<typename T>
-	std::remove_reference_t<T>* writeMemberImpl(size_t pos, T&& data) {
+	std::remove_cvref_t<T>* writeMemberImpl(size_t pos, T&& data) {
 		using U = std::remove_cvref_t<T>;
 
 		std::byte* slotData = mAllocator.at(pos);
@@ -2386,55 +2654,86 @@ private:
 	}
 
 	template<typename T>
-	std::remove_reference_t<T>* insertImpl(SectorId sectorId, T&& data) {
-		return writeMemberImpl<T>(acquireSlotImpl(sectorId), std::forward<T>(data));
+	std::remove_cvref_t<T>* insertImpl(SectorId sectorId, T&& data) {
+		refuseOwnComponent<std::remove_cvref_t<T>>(sectorId, data);
+		const auto slot = acquireSlotImpl(sectorId);
+		auto* component = writeMemberImpl<T>(slot.pos, std::forward<T>(data));
+		if (slot.dead) { uncountDeadSlot(); }
+		return component;
 	}
 
 	template<typename T, class... Args>
 	T* emplaceImpl(SectorId sectorId, Args&&... args) {
-		return emplaceMemberImpl<T>(acquireSlotImpl(sectorId), std::forward<Args>(args)...);
+		refuseOwnComponent<T>(sectorId, args...);
+		const auto slot = acquireSlotImpl(sectorId);
+		auto* component = emplaceMemberImpl<T>(slot.pos, std::forward<Args>(args)...);
+		if (slot.dead) { uncountDeadSlot(); }
+		return component;
+	}
+
+	/// @brief What one pass over a batch tells: its size and whether the cheap path can apply.
+	struct BulkShape {
+		size_t   count = 0;
+		SectorId minId = 0;       ///< The first id; the lowest one if ascending.
+		SectorId maxId = 0;
+		bool     ascending = true; ///< Strictly.
+	};
+
+	template<typename It>
+	static BulkShape measureBulk(It first, It last) {
+		BulkShape shape;
+		shape.minId = (*first).first;
+		for (auto it = first; it != last; ++it) {
+			const SectorId id = (*it).first;
+			if (shape.count && id <= shape.maxId) { shape.ascending = false; }
+			if (id > shape.maxId) { shape.maxId = id; }
+			++shape.count;
+		}
+		return shape;
+	}
+
+	/// @brief Whether a batch lies entirely above what is stored, in order.
+	bool isAppendImpl(const BulkShape& shape) const {
+		const size_t size = sizeImpl();
+		return shape.ascending && (size == 0 || mDenseArrays.idAt(size - 1) < shape.minId);
+	}
+
+	/// @brief Room for the batch, made once.
+	void reserveBulkImpl(const BulkShape& shape) {
+		const size_t size = sizeImpl() + shape.count;
+		mAllocator.allocate(size);
+		mDenseArrays.reserveToGrow(size);
+		if (static_cast<size_t>(shape.maxId) >= mSparseMap.capacity()) {
+			mSparseMap.resize(static_cast<size_t>(shape.maxId) + 1);
+		}
 	}
 
 	template<typename C, typename It>
-	void insertBulkImpl(It first, It last) {
-		if (first == last) return;
+	void insertBulkImpl(It first, It last, const BulkShape& shape) {
+		if (isAppendImpl(shape)) [[likely]] { appendBulkImpl<C>(first, last, shape); return; }
+		reserveBulkImpl(shape);
+		mergeBulkImpl<C>(first, last, shape.count, sizeImpl(), getLayoutData<C>());
+	}
 
+	/// @brief Append a batch isAppendImpl() agreed to. Nothing moves, so it is a single forward
+	///        pass with no sort and no merge, and nothing has to be waited for: the size is
+	///        published once every component is built.
+	template<typename C, typename It>
+	void appendBulkImpl(It first, It last, const BulkShape& shape) {
 		const auto& layout = getLayoutData<C>();
-
-		// One pass to size the reservation and to find out whether the cheap path applies.
-		size_t count = 0;
-		SectorId maxId = 0;
-		bool ascending = true;
-		for (auto it = first; it != last; ++it) {
-			if (count && it->first <= maxId) { ascending = false; }
-			if (it->first > maxId) { maxId = it->first; }
-			++count;
-		}
+		reserveBulkImpl(shape);
 
 		const size_t base = sizeImpl();
-		mAllocator.allocate(base + count);          // reserve chunks once
-		mDenseArrays.reserve(base + count);         // reserve dense arrays once
-		if (static_cast<size_t>(maxId) >= mSparseMap.capacity()) {
-			mSparseMap.resize(static_cast<size_t>(maxId) + 1);
+		size_t pos = base;
+		for (auto it = first; it != last; ++it, ++pos) {
+			const SectorId id = (*it).first;
+			mDenseArrays.pushBack(id, 0);
+			std::byte* slot = mAllocator.at(pos);
+			Sector::emplaceMember<C, ThreadSafe>(slot, mDenseArrays.isAliveAt(pos), layout, (*it).second);
+			mSparseMap.set(id, static_cast<uint32_t>(pos));
 		}
-
-		// Pure append: strictly ascending and entirely above what is already stored. Nothing
-		// moves, so it stays a single forward pass with no sort and no merge.
-		if (ascending && (base == 0 || mDenseArrays.idAt(base - 1) < first->first)) [[likely]] {
-			size_t pos = base;
-			for (auto it = first; it != last; ++it, ++pos) {
-				const SectorId id = it->first;
-				mDenseArrays.pushBack(id, 0);
-				std::byte* slot = mAllocator.at(pos);
-				Sector::emplaceMember<C, ThreadSafe>(slot, mDenseArrays.isAliveAt(pos), layout, it->second);
-				mSparseMap.set(id, static_cast<uint32_t>(pos));
-			}
-			mSize.store(base + count, std::memory_order_relaxed);
-			mDenseArrays.storeView(base + count);   // publish the whole batch at once
-			return;
-		}
-
-		mergeBulkImpl<C>(first, last, count, base, layout);
+		mSize.store(base + shape.count, std::memory_order_release);
+		mDenseArrays.storeView(base + shape.count);
 	}
 
 	/// @brief Bulk insert for ids that are not a pure append: order the batch, then merge it
@@ -2445,7 +2744,7 @@ private:
 		// Forward iterators suffice, which is all the append path needed either.
 		std::vector<std::pair<SectorId, It>> batch;
 		batch.reserve(count);
-		for (auto it = first; it != last; ++it) { batch.emplace_back(it->first, it); }
+		for (auto it = first; it != last; ++it) { batch.emplace_back((*it).first, it); }
 
 		// Stable, so that when the caller names an id twice the last value wins -- the same
 		// answer a loop of addComponent() would have given. Keeping the last of each run
@@ -2467,7 +2766,7 @@ private:
 		for (auto& entry : batch) {
 			const size_t slot = resolveExistingSlot(entry.first, base);
 			if (slot != kNoSlot) {
-				emplaceMemberImpl<C>(slot, entry.second->second);
+				emplaceMemberImpl<C>(slot, (*entry.second).second);
 				mSparseMap.set(entry.first, static_cast<uint32_t>(slot));
 				entry.second = last;                  // mark as handled
 			}
@@ -2501,7 +2800,7 @@ private:
 			mDenseArrays.setIdAt(w, id);
 			mDenseArrays.setAliveAt(w, 0);
 			Sector::emplaceMember<C, ThreadSafe>(
-				mAllocator.at(w), mDenseArrays.isAliveAt(w), layout, entry.second->second);
+				mAllocator.at(w), mDenseArrays.isAliveAt(w), layout, (*entry.second).second);
 			mSparseMap.set(id, static_cast<uint32_t>(w));
 		}
 
@@ -2511,17 +2810,17 @@ private:
 	/// @brief Find a slot @p id can be written into without changing the array's shape.
 	/// @return the linear index of a live slot or of a dead entry to resurrect, else kNoSlot.
 	size_t resolveExistingSlot(SectorId id, size_t validSize) {
-		if (const auto live = mSparseMap.findIdx(id); live != INVALID_IDX) { return live; }
+		if (const auto known = mSparseMap.findIdx(id); known != INVALID_IDX) {
+			if (isDeadAt(known)) { uncountDeadSlot(); }
+			return known;
+		}
 
 		// A deferred erase clears the sparse slot but leaves the dense entry behind. Inserting
 		// the id again would append a second entry carrying the same id, breaking the sorted
 		// invariant every binary search depends on; reuse the dead one instead.
 		const size_t pos = findInsertPositionImpl(id, validSize);
 		if (pos < validSize && mDenseArrays.idAt(pos) == id) {
-			if (!Sector::isSectorAlive(mDenseArrays.isAliveAt(pos))) {
-				auto dead = mDefragmentSize.load(std::memory_order_relaxed);
-				if (dead) { mDefragmentSize.store(dead - 1, std::memory_order_relaxed); }
-			}
+			if (isDeadAt(pos)) { uncountDeadSlot(); }
 			return pos;
 		}
 		return kNoSlot;
@@ -2542,7 +2841,7 @@ private:
 				getLayout());
 		}
 		mDenseArrays.setIdAt(to, mDenseArrays.idAt(from));
-		mSparseMap.set(mDenseArrays.idAt(to), static_cast<uint32_t>(to));
+		repointImpl(mDenseArrays.idAt(to), to, hasDeadSlots());
 	}
 
 	void eraseRangeImpl(size_t beginIdx, size_t count, bool defragment) {
@@ -2552,18 +2851,34 @@ private:
 			if (id < mSparseMap.capacity()) {
 				mSparseMap.set(id, INVALID_IDX);
 			}
-			Sector::destroySectorData<ThreadSafe>(mAllocator.at(i), mDenseArrays.isAliveAt(i), getLayout());
+			destroySectorAt(i);
 		}
 
 		if (defragment) {
+			// Every slot of the range is dead and counted by now, and all of them go away here.
+			const auto dead = mDefragmentSize.load(std::memory_order_relaxed);
+			mDefragmentSize.store(dead - std::min(dead, static_cast<uint32_t>(count)), std::memory_order_relaxed);
 			shiftLeftImpl(beginIdx + count, count);
 			auto newSz = sizeImpl() - count;
 			mSize.store(newSz, std::memory_order_relaxed);
 			mDenseArrays.resize(newSz, newSz);
 			mDenseArrays.storeView(newSz);
-		} else {
-			incDefragmentSize(static_cast<uint32_t>(count));
 		}
+	}
+
+	/// @brief Forget an erase put off for @p id. Free when none is queued. @see destroySectorAt()
+	void dropPendingErase(SectorId id) {
+		if (!mHasPendingErase.load(std::memory_order_relaxed)) [[likely]] { return; }
+		std::erase(mPendingErase, id);
+		if (mPendingErase.empty()) { mHasPendingErase.store(false, std::memory_order_release); }
+	}
+
+	/// @brief Carry out the erase put off for @p id, if there is one: what is written to the
+	///        sector next was asked for after it, and must not be erased by it.
+	void erasePutOff(SectorId id) requires(ThreadSafe) {
+		if (std::find(mPendingErase.begin(), mPendingErase.end(), id) == mPendingErase.end()) { return; }
+		if (const auto idx = findLinearIdxImpl(id); idx != INVALID_IDX) { destroySectorAt(idx); }
+		else { dropPendingErase(id); }
 	}
 
 	void eraseAsyncImpl(SectorId id) requires(ThreadSafe) {
@@ -2574,23 +2889,18 @@ private:
 		// lock rather than trusting it.
 		if (findLinearIdxImpl(id) == INVALID_IDX) { return; }
 
-		if (!mPinsCounter.isPinned(id)) {
-			UNIQUE_LOCK();
-			StructuralEdit edit(*this);
-			// Re-read under unique lock to ensure consistency
-			auto idx = findLinearIdxImpl(id);
-			if (idx == INVALID_IDX) return;
-			
-			if (mPinsCounter.canMoveSector(id)) {
-				mSparseMap.set(id, INVALID_IDX);
-				Sector::destroySectorData<ThreadSafe>(mAllocator.at(idx), mDenseArrays.isAliveAt(idx), getLayout());
-				incDefragmentSize();
-			} else {
-				mPendingErase.push_back(id);
-				mHasPendingErase.store(true, std::memory_order_release);
-			}
-		} else {
-			UNIQUE_LOCK();
+		UNIQUE_LOCK();
+		StructuralEdit edit(*this);
+		// Re-read under unique lock to ensure consistency
+		const auto idx = findLinearIdxImpl(id);
+		if (idx == INVALID_IDX) { return; }
+
+		if (mPinsCounter.canMoveSector(id)) {
+			mSparseMap.set(id, INVALID_IDX);
+			destroySectorAt(idx);
+		} else if (Sector::isSectorAlive(mDenseArrays.isAliveAt(idx))) {
+			// Only what is alive: a dead sector has nothing left to erase, and by the time the
+			// queue is read its id could be a new entity's.
 			mPendingErase.push_back(id);
 			mHasPendingErase.store(true, std::memory_order_release);
 		}
@@ -2612,8 +2922,7 @@ private:
 
 				if (mPinsCounter.canMoveSector(id)) {
 					mSparseMap.set(id, INVALID_IDX);
-					Sector::destroySectorData<ThreadSafe>(mAllocator.at(idx), mDenseArrays.isAliveAt(idx), getLayout());
-					incDefragmentSize();
+					destroySectorAt(idx);
 				} else {
 					mPendingErase.push_back(id);
 					mHasPendingErase.store(true, std::memory_order_release);
@@ -2625,8 +2934,10 @@ private:
 	}
 
 	void defragmentImpl() {
+		Relocation moving(*this);
 		if constexpr (ThreadSafe) {
-			if (mPinsCounter.hasAnyPins()) return;
+			// As in tryAcquireSlotImpl(): a caller that has settled it is not asked again.
+			if (!moving.nested && mPinsCounter.hasAnyPins()) return;
 		}
 
 		size_t read = 0, write = 0, deleted = 0;
@@ -2691,13 +3002,26 @@ private:
 
 	template<bool T, typename Alloc>
 	void copy(const SectorsArray<T, Alloc>& other) {
-		if constexpr (ThreadSafe) {
-			exclusiveWhenQuiescent([&] {
-				auto otherLock = other.readLock();
+		if constexpr (ThreadSafe && T) {
+			// std::lock, as in move(): a = b beside b = a would otherwise take one lock each
+			// and wait for the other's.
+			Threads::PinCounters::WriterIntent intent(mPinsCounter);
+			for (;;) {
+				mPinsCounter.waitUntilQuiescent();
+
+				auto lock = std::unique_lock(mtx, std::defer_lock);
+				auto otherLock = std::shared_lock(other.mtx, std::defer_lock);
+				std::lock(lock, otherLock);
+
+				StructuralEdit edit(*this);
+				Relocation moving(*this);
+				if (mPinsCounter.hasAnyPins()) { continue; }
 				copyImpl(other);
-			});
+				return;
+			}
+		} else if constexpr (ThreadSafe) {
+			exclusiveWhenQuiescent([&] { copyImpl(other); });
 		} else if constexpr (T) {
-			auto lock = writeLock();
 			auto otherLock = other.readLock();
 			copyImpl(other);
 		} else {
@@ -2705,6 +3029,10 @@ private:
 		}
 	}
 
+	/// @brief Replace this array's contents with copies of @p other's.
+	/// @throws std::logic_error if @p other holds a component that cannot be copied; this array is
+	///         left exactly as it was. Or whatever a copy constructor throws, or std::bad_alloc;
+	///         this array is then empty, with every copy made so far destroyed.
 	template<bool T, typename Alloc>
 	void copyImpl(const SectorsArray<T, Alloc>& other) {
 		// Checked before anything is destroyed: on a mismatch the destination is left exactly
@@ -2712,51 +3040,73 @@ private:
 		// bytes through a layout of a different sector size.
 		if (!mAllocator.adoptOrMatchLayout(other.mAllocator)) { return; }
 
+		// And so is this: what counts is what the source holds, not what its layout could hold,
+		// so a group with a move-only member copies while no sector has that member.
+		const auto otherSz = other.sizeImpl();
+		if (const auto notCopyable = getLayout()->getNotCopyableMask()) {
+			for (size_t i = 0; i < otherSz; ++i) {
+				if (other.mDenseArrays.isAliveAt(i) & notCopyable) { throwNotCopyable(); }
+			}
+		}
+
 		clearImpl();
 		shrinkToFitImpl();
 
-		auto otherSz = other.sizeImpl();
-		mSize.store(otherSz, std::memory_order_relaxed);
-		
 		// Copy layout metadata first - required before we can check isTrivial()
 		mAllocator.copyCommonData(other.mAllocator);
-		
-		// For non-trivial types, we must NOT use ChunksAllocator's memcpy-based copy!
-		// Instead: allocate chunks, then properly copy-construct each member via layout.
-		if (getLayout()->isTrivial()) {
-			mAllocator = other.mAllocator;
-		} else {
-			mAllocator.allocate(otherSz);
-		}
-		
-		mDenseArrays.resize(otherSz, otherSz);
-		for (size_t i = 0; i < otherSz; ++i) {
-			mDenseArrays.setIdAt(i, other.mDenseArrays.idAt(i));
-			mDenseArrays.setAliveAt(i, other.mDenseArrays.isAliveAt(i));
-		}
-		
-		if (!getLayout()->isTrivial()) {
-			for (size_t i = 0; i < otherSz; ++i) {
-				uint32_t srcIsAlive = other.mDenseArrays.isAliveAt(i);
-				uint32_t dstIsAlive = 0;
-				Sector::copySectorData(
-					other.mAllocator.at(i), srcIsAlive,
-					mAllocator.at(i), dstIsAlive,
-					getLayout());
-				mDenseArrays.setAliveAt(i, dstIsAlive);
+		const bool trivial = getLayout()->isTrivial();
+
+		try {
+			// For non-trivial types, we must NOT use ChunksAllocator's memcpy-based copy!
+			// Instead: allocate chunks, then properly copy-construct each member via layout.
+			if (trivial) {
+				mAllocator = other.mAllocator;
+			} else {
+				mAllocator.allocate(otherSz);
 			}
+
+			// Every buffer is had before the first object is built. No sector is alive yet, and
+			// none is published.
+			mSparseMap.resize(other.mSparseMap.capacity());
+			mDenseArrays.resize(otherSz, 0);
+			mSize.store(otherSz, std::memory_order_relaxed);
+			for (size_t i = 0; i < otherSz; ++i) {
+				mDenseArrays.setIdAt(i, other.mDenseArrays.idAt(i));
+				mDenseArrays.setAliveAt(i, trivial ? other.mDenseArrays.isAliveAt(i) : 0u);
+			}
+
+			if (!trivial) {
+				for (size_t i = 0; i < otherSz; ++i) {
+					Sector::copySectorData<ThreadSafe>(
+						other.mAllocator.at(i), other.mDenseArrays.isAliveAt(i),
+						mAllocator.at(i), mDenseArrays.isAliveAt(i),
+						getLayout());
+				}
+			}
+		}
+		catch (...) {
+			clearImpl();            // the liveness words say exactly what has been built
+			mDenseArrays.clear(0);  // and the two arrays may have grown unevenly
+			throw;
 		}
 		// Published once, and only here: a sector announced alive before its members are
 		// constructed is one a lock-free reader can pick up and read as raw zeroes.
 		mDenseArrays.storeView(otherSz);
 		
-		mSparseMap.resize(other.mSparseMap.capacity());
-		for (size_t i = 0; i < otherSz; ++i) {
-			mSparseMap.set(mDenseArrays.idAt(i), static_cast<uint32_t>(i));
-		}
+		mapIdsOf(other, otherSz);
 
 		mDefragmentSize.store(other.mDefragmentSize.load(std::memory_order_relaxed), std::memory_order_relaxed);
 		storeDefragThreshold(other.loadDefragThreshold());
+	}
+
+	/// @brief Map the ids taken over from @p other, those that are in its own map: an erased one
+	///        that waits for compaction there is not in the map here either.
+	template<bool T, typename Alloc>
+	void mapIdsOf(const SectorsArray<T, Alloc>& other, size_t count) {
+		for (size_t i = 0; i < count; ++i) {
+			const SectorId id = mDenseArrays.idAt(i);
+			if (other.mSparseMap.findIdx(id) != INVALID_IDX) { mSparseMap.set(id, static_cast<uint32_t>(i)); }
+		}
 	}
 
 	template<bool T, typename Alloc>
@@ -2774,6 +3124,10 @@ private:
 				auto otherLock = std::unique_lock(other.mtx, std::defer_lock);
 				std::lock(lock, otherLock);
 
+				StructuralEdit edit(*this);
+				Relocation moving(*this);
+				typename SectorsArray<T, Alloc>::StructuralEdit otherEdit(other);
+				typename SectorsArray<T, Alloc>::Relocation otherMoving(other);
 				if (mPinsCounter.hasAnyPins() || other.mPinsCounter.hasAnyPins()) {
 					continue;
 				}
@@ -2790,6 +3144,10 @@ private:
 				auto lock = writeLock();
 				auto otherLock = other.writeLock();
 
+				StructuralEdit edit(*this);
+				Relocation moving(*this);
+				typename SectorsArray<T, Alloc>::StructuralEdit otherEdit(other);
+				typename SectorsArray<T, Alloc>::Relocation otherMoving(other);
 				if constexpr (ThreadSafe) { if (mPinsCounter.hasAnyPins()) continue; }
 				if constexpr (T)          { if (other.mPinsCounter.hasAnyPins()) continue; }
 
@@ -2804,6 +3162,9 @@ private:
 	template<bool T, typename Alloc>
 	void moveImpl(SectorsArray<T, Alloc>&& other) {
 		if (!mAllocator.adoptOrMatchLayout(other.mAllocator)) { return; }
+
+		// Erases put off for a pin would stay behind with the queue. Nothing is pinned now.
+		if constexpr (T) { other.processPendingErasesImpl(); }
 
 		clearImpl();
 		shrinkToFitImpl();
@@ -2854,9 +3215,7 @@ private:
 		mDenseArrays.storeView(otherSz);
 		
 		mSparseMap.resize(other.mSparseMap.capacity());
-		for (size_t i = 0; i < otherSz; ++i) {
-			mSparseMap.set(mDenseArrays.idAt(i), static_cast<uint32_t>(i));
-		}
+		mapIdsOf(other, otherSz);
 
 		mDefragmentSize.store(other.mDefragmentSize.load(std::memory_order_relaxed), std::memory_order_relaxed);
 		storeDefragThreshold(other.loadDefragThreshold());
@@ -2939,6 +3298,11 @@ private:
 	static constexpr size_t kEpochAlign = ThreadSafe ? 64 : alignof(std::atomic<uint64_t>);
 	alignas(kEpochAlign) mutable std::atomic<uint64_t> mStructEpoch{ 0 };
 	static_assert(types::isLockFreeAtomic<uint64_t>, "the structural epoch must be lock-free");
+	/// Odd while sectors change places, and the thread that moves them. On a line of its own:
+	/// hasComponent() reads it, and a change in place, which leaves it alone, writes the one above.
+	/// @see Relocation
+	alignas(kEpochAlign) mutable std::atomic<uint64_t> mMoveEpoch{ 0 };
+	mutable std::atomic<const void*> mMover{ nullptr };
 
 	alignas(kSizeAlign) std::atomic<size_t> mSize{0};
 	std::atomic<uint32_t> mDefragmentSize{0};

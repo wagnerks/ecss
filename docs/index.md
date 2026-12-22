@@ -49,8 +49,9 @@ hide:
   and appends do not wait at all.
 - Pin counters prevent relocation while a sector is observed; a view holds the array's shape
   rather than any one sector.
-- Retired buffers are reclaimed only after the last reader could have left them (deferred
-  reclamation), so a snapshot stays readable across a resize.
+- Replaced buffers are freed by the third `update()` after the replacement, so a snapshot stays
+  readable across a resize — but not forever: see
+  [How long a snapshot lasts](architecture.md#how-long-a-snapshot-lasts).
 - Structural changes made one call at a time are the only ones that cost noticeably more than
   the plain build — see [Batching & Deferral](batching.md).
 - The shape of an array is guaranteed; a component's *value* is not, since holding it would

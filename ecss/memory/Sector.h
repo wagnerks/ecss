@@ -184,6 +184,8 @@ namespace ecss::Memory {
 		 * @thread_safety Caller must ensure exclusive access. Constructs into the sector, then publishes the
 		 *                liveness bit. Only sound where nobody else writes that component and the
 		 *                sector cannot move -- under the owning array's write lock.
+		 * @throws whatever T's constructor throws. The previous value is gone by then, so the
+		 *         member is left not alive.
 		 */
 		template<typename T, bool TS = false, class ...Args>
 		T* emplaceMember(std::byte* data, uint32_t& isAliveData, const LayoutData& layout, Args&&... args) {
@@ -195,7 +197,18 @@ namespace ecss::Memory {
 			}
 
 			// Construct FIRST, then mark alive - ensures readers see fully constructed data
-			T* result = new(memberPtr) T(std::forward<Args>(args)...);
+			T* result;
+			if constexpr (std::is_nothrow_constructible_v<T, Args...>) {
+				result = new(memberPtr) T(std::forward<Args>(args)...);
+			}
+			else {
+				try { result = new(memberPtr) T(std::forward<Args>(args)...); }
+				catch (...) {
+					// The bit may still speak for the value destroyed above.
+					markNotAlive<TS>(isAliveData, layout.isNotAliveMask);
+					throw;
+				}
+			}
 			markAlive<TS>(isAliveData, layout.isAliveMask);
 			return result;
 		}
@@ -271,10 +284,12 @@ namespace ecss::Memory {
 
 		/** @brief Copy-assign an opaque member using layout function table.
 		 *  @tparam ThreadSafe If true, uses atomic store for race-free lockless reads.
+		 *  @throws std::logic_error if the component cannot be copied; the destination is untouched.
 		 */
 		template<bool ThreadSafe = false>
 		inline void* copyMember(const void* from, std::byte* toData, uint32_t& toIsAlive, const LayoutData& layout) {
 			assert(toData);
+			if (from && !layout.isCopyable) { throwNotCopyable(); }
 			Sector::destroyMember<ThreadSafe>(toData, toIsAlive, layout);
 
 			auto ptr = getMemberPtr(toData, layout.offset);
@@ -314,6 +329,9 @@ namespace ecss::Memory {
 		 *  @param layouts Sector layout metadata
 		 * @thread_safety Caller must ensure exclusive access. Copies a whole sector. Both sides must be held
 		 *                still by their owning arrays.
+		 * @throws std::logic_error if a component alive in the source cannot be copied; the
+		 *         destination is untouched. Or whatever a copy constructor throws: the destination
+		 *         then holds, and marks alive, the components copied before it.
 		 */
 		template<bool ThreadSafe = false>
 		inline void copySectorData(const std::byte* fromData, uint32_t fromIsAlive,
@@ -321,13 +339,8 @@ namespace ecss::Memory {
 		                           const SectorLayoutMeta* layouts) {
 			assert(fromData != toData);
 			assert(fromData && toData);
+			if (fromIsAlive & layouts->getNotCopyableMask()) { throwNotCopyable(); }
 			Sector::destroySectorData<ThreadSafe>(toData, toIsAlive, layouts);
-
-			if constexpr (ThreadSafe) {
-				std::atomic_ref(toIsAlive).store(fromIsAlive, std::memory_order_relaxed);
-			} else {
-				toIsAlive = fromIsAlive;
-			}
 
 			for (const auto& layout : *layouts) {
 				if (!isAlive(fromIsAlive, layout.isAliveMask)) {
@@ -335,6 +348,9 @@ namespace ecss::Memory {
 				}
 				layout.functionTable.copy(getMemberPtr(toData, layout.offset),
 				                          getMemberPtr(const_cast<std::byte*>(fromData), layout.offset));
+				// One bit at a time, each after its object: a copy that throws must not leave
+				// the rest of the sector claiming to exist.
+				markAlive<ThreadSafe>(toIsAlive, layout.isAliveMask);
 			}
 		}
 
