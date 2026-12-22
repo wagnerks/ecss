@@ -111,6 +111,34 @@ if(ECSS_BUILD_TESTS)
     if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         target_link_libraries(ecss_tests PRIVATE atomic)
     endif()
+
+    # What the library refuses to compile is part of its contract, and nothing in the suite
+    # can check it from inside. Each case is a target of its own, left out of the build; its
+    # test builds it and passes when the compiler prints the message written for that mistake
+    # -- a build that breaks for some other reason does not pass. Case 0 is the control: the
+    # same file, built with everything else, has to compile.
+    add_library(ecss_compile_control OBJECT "${CMAKE_CURRENT_SOURCE_DIR}/tests/compile_fail/layout.cpp")
+    target_link_libraries(ecss_compile_control PRIVATE ecss)
+    target_compile_definitions(ecss_compile_control PRIVATE ECSS_CASE=0)
+
+    function(ecss_compile_fail_test name case message)
+        add_library(${name} OBJECT EXCLUDE_FROM_ALL "${CMAKE_CURRENT_SOURCE_DIR}/tests/compile_fail/layout.cpp")
+        target_link_libraries(${name} PRIVATE ecss)
+        target_compile_definitions(${name} PRIVATE ECSS_CASE=${case})
+        add_test(NAME CompileFail.${name}
+            COMMAND ${CMAKE_COMMAND} --build "${CMAKE_BINARY_DIR}" --config $<CONFIG> --target ${name})
+        # One build directory: two builds in it at once would fight over it.
+        set_tests_properties(CompileFail.${name} PROPERTIES
+            PASS_REGULAR_EXPRESSION "${message}" RESOURCE_LOCK ecss_build_dir TIMEOUT 300)
+    endfunction()
+
+    ecss_compile_fail_test(alignas_32         1 "over-aligned component types are not supported")
+    ecss_compile_fail_test(alignas_64         2 "over-aligned component types are not supported")
+    ecss_compile_fail_test(alignas_128        3 "over-aligned component types are not supported")
+    ecss_compile_fail_test(alignas_in_a_group 4 "over-aligned component types are not supported")
+    ecss_compile_fail_test(sector_over_64k    5 "sector larger than 64 KB")
+    ecss_compile_fail_test(group_over_64k     6 "sector larger than 64 KB")
+    ecss_compile_fail_test(chunk_capacity     7 "ChunkCapacity cannot be rounded up")
 endif()
 
 # ---------------------------------------------------------------------------
