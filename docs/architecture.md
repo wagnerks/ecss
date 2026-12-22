@@ -148,6 +148,10 @@ systems work at, a reader-writer lock per component type taken once per system.
     array* waits for something only it could release. Debug builds assert and name the rule;
     release builds block. See [Batching & Deferral](batching.md).
 
+    A lock of your own closes the same circle through another thread: one holds the lock and adds
+    a component that has to wait for the views, the other has a view open and wants the lock.
+    Take such a lock before the view, not inside the loop over it, as `access<>` does.
+
 ---
 
 ## 6. Pin Counters

@@ -41,5 +41,7 @@ int main() {
 	reg.registerArray<Fine, Tag, Tag>();       // the repeat is not of the first type
 #elif ECSS_CASE == 10
 	(void)reg.view<Fine, Tag, Tag>();
+#elif ECSS_CASE == 11
+	(void)reg.access<Read<Fine>, Write<Fine>>();
 #endif
 }

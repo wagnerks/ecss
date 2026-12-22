@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 #ifndef NDEBUG
@@ -486,6 +487,9 @@ namespace ecss::Threads {
 		/// @brief True when this thread holds no pin and no hold anywhere.
 		/// @thread_safety Internally synchronized. Thread-local.
 		static bool threadHoldsNothing() noexcept { return threadOutstanding() == 0; }
+
+		/// @brief A value that tells this thread from every other one alive. Cheaper than its id.
+		static const void* threadTag() noexcept { return &threadOutstanding(); }
 
 		/// @brief Block until no writer is waiting on this array.
 		///

@@ -32,6 +32,16 @@
 #  endif
 #endif
 
+// For the seldom-taken rest of a FORCE_INLINE function: inlined with it, it costs the common
+// path its registers.
+#if defined(_MSC_VER)
+#  define ECSS_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#  define ECSS_NOINLINE __attribute__((noinline))
+#else
+#  define ECSS_NOINLINE
+#endif
+
 // MSVC accepts [[no_unique_address]] but ignores it; only its own spelling saves the bytes.
 #if defined(_MSC_VER)
 #  define ECSS_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]

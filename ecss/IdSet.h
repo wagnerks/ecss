@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <bit>
 #include <cassert>
@@ -271,28 +272,36 @@ namespace ecss {
 				const size_t words = table ? table->count * kWordsPerBlock : 0;
 				const size_t hint = mHint.load(std::memory_order_relaxed);
 
-				// Striping is self-tuning: while nothing has ever lost a CAS on this set, every
-				// thread scans from the hint and gets strict lowest-free allocation -- which is
-				// what a single-threaded caller wants, and it keeps its id sequence deterministic.
-				// The first lost CAS flips mContended, after which threads start their scan at a
-				// per-thread offset so they stop fighting over one cache line. Ids then stay within
-				// kStripes*kWordBits of the true minimum, so the watermark stays bounded by peak use.
+				// Striping is self-tuning: while no two threads collide, each scans from the hint
+				// and gets strict lowest-free allocation -- which is what a single-threaded caller
+				// wants, and it keeps its id sequence deterministic. A collision sets mContended,
+				// and threads then start their scan at a per-thread offset so they stop fighting
+				// over one cache line; the next step of the hint clears it. The offsets stay in a
+				// window of kStripes words that is filled up before anything past it is touched,
+				// and the hint only passes words that are full, so ids stay within
+				// kStripes*kWordBits of the true minimum and the watermark is bounded by peak use.
+				//
+				// Both halves matter past this file. Every array's sparse map is as long as the
+				// highest id, and an id that comes out below ones already in use is inserted in
+				// the middle of its arrays: it moves sectors and waits for the views on them.
 				const bool contended = mContended.load(std::memory_order_relaxed);
 				const size_t stripe = contended ? threadStripe() % kStripes : 0;
-				const size_t start = hint + stripe < words ? hint + stripe : hint;
+				const size_t window = std::min(hint + kStripes, words);
+				const size_t start = hint + stripe < window ? hint + stripe : std::min(hint, words);
 
 				bool lostCas = false;
-				if (const auto id = claimIn(table, start, words, lostCas); id != kNoId) { return id; }
+				if (const auto id = claimIn(table, start, window, lostCas); id != kNoId) { return id; }
 				if (start != hint) {
 					if (const auto id = claimIn(table, hint, start, lostCas); id != kNoId) { return id; }
 				}
+				if (const auto id = claimIn(table, window, words, lostCas); id != kNoId) { return id; }
 
 				if (lostCas) {
 					// Someone beat us to a bit: the set is not full, it is busy. Mark it so the
 					// next pass spreads out, and retry rather than growing.
 					// Guarded: an unconditional store here would dirty a shared cache line on every
 					// lost CAS -- the exact traffic the striping exists to remove. The load is on a
-					// read-mostly line, and the store happens once in the lifetime of the set.
+					// read-mostly line, and the flag changes at most twice in a step of the hint.
 					if (!mContended.load(std::memory_order_relaxed)) {
 						mContended.store(true, std::memory_order_relaxed);
 					}
@@ -344,7 +353,7 @@ namespace ecss {
 			const size_t word = wordOf(id);
 			if (!table || word >= table->count * kWordsPerBlock) { return; }
 
-			if (wordAt(table, word).fetch_and(~bitOf(id), std::memory_order_acq_rel) & bitOf(id)) {
+			if (wordAt(table, word).fetch_and(~bitOf(id), std::memory_order_seq_cst) & bitOf(id)) {
 				lowerHint(word); // this word has room again
 			}
 		}
@@ -369,7 +378,7 @@ namespace ecss {
 				} while (begin != end && wordOf(*begin) == word);
 
 				if (word >= words) { continue; }
-				if (wordAt(table, word).fetch_and(~mask, std::memory_order_acq_rel) & mask) {
+				if (wordAt(table, word).fetch_and(~mask, std::memory_order_seq_cst) & mask) {
 					lowerHint(word);
 				}
 			}
@@ -474,15 +483,20 @@ namespace ecss {
 				Word value = cell.load(std::memory_order_acquire);
 				while (value != kFull) {
 					const auto bit = static_cast<size_t>(std::countr_zero(~value));
-					const Word want = value | (Word{ 1 } << bit);
+					const Word seen = value;
+					const Word want = seen | (Word{ 1 } << bit);
 					// A failed CAS refreshes `value`, so we retry with the next free bit of
 					// this word rather than restarting the scan.
 					if (cell.compare_exchange_weak(value, want, std::memory_order_acq_rel, std::memory_order_acquire)) {
-						if (want == kFull) { raiseHint(word + 1); }
+						if (want == kFull) { raiseHint(table); }
 						const size_t id = word * kWordBits + bit;
 						assert(id < static_cast<size_t>(INVALID_ID) && "id space exhausted");
 						return static_cast<Type>(id);
 					}
+					// Beaten by another taker only if a bit was taken: an erase in the same word, or a
+					// CAS that failed for nothing, is no reason to spread out, and spreading out
+					// costs one thread that takes alone its ascending ids.
+					if ((value & ~seen) == 0) { continue; }
 					// Latch here, not at the call site: claimIn usually goes on to succeed in a
 					// later word and returns, so a flag only inspected afterwards would never be
 					// stored and the striping would never switch on.
@@ -505,7 +519,7 @@ namespace ecss {
 					assert(base + kWordBits - 1 < static_cast<size_t>(INVALID_ID) && "id space exhausted");
 					for (size_t b = 0; b < kWordBits; ++b) { out.push_back(static_cast<Type>(base + b)); }
 					count -= kWordBits;
-					raiseHint(word + 1);
+					raiseHint(table);
 					return;
 				}
 				// Lost it: another thread took the word. `value` now holds what they left.
@@ -521,21 +535,34 @@ namespace ecss {
 					out.push_back(static_cast<Type>(id));
 					--count;
 					value = want;
-					if (want == kFull) { raiseHint(word + 1); }
+					if (want == kFull) { raiseHint(table); }
 				}
 			}
 		}
 
-		/// @brief Push the hint forward past a word that just became full.
-		void raiseHint(size_t word) {
-			auto cur = mHint.load(std::memory_order_relaxed);
-			while (cur < word && !mHint.compare_exchange_weak(cur, word, std::memory_order_relaxed)) {}
+		/// @brief A word just became full: push the hint forward past the full words it stands at.
+		/// Never past one with a free bit -- that bit would be out of reach until some lower id
+		/// was erased.
+		void raiseHint(const Table* table) {
+			const size_t words = table->count * kWordsPerBlock;
+			auto cur = mHint.load(std::memory_order_seq_cst);
+			while (cur < words && wordAt(table, cur).load(std::memory_order_seq_cst) == kFull) {
+				if (!mHint.compare_exchange_weak(cur, cur + 1, std::memory_order_seq_cst)) { continue; }
+				// An erase in between saw the hint still at this word and left it there. It
+				// clears its bit before it reads the hint, we move the hint before we read the
+				// word again: one of the two notices.
+				if (wordAt(table, cur).load(std::memory_order_seq_cst) != kFull) { lowerHint(cur); return; }
+				++cur;
+				// Spreading out is for as long as threads do take at once. Each step of the hint
+				// asks again: if they still do, the first to collide switches it back on.
+				if (mContended.load(std::memory_order_relaxed)) { mContended.store(false, std::memory_order_relaxed); }
+			}
 		}
 
 		/// @brief Pull the hint back to a word that just gained a free bit.
 		void lowerHint(size_t word) {
-			auto cur = mHint.load(std::memory_order_relaxed);
-			while (word < cur && !mHint.compare_exchange_weak(cur, word, std::memory_order_relaxed)) {}
+			auto cur = mHint.load(std::memory_order_seq_cst);
+			while (word < cur && !mHint.compare_exchange_weak(cur, word, std::memory_order_seq_cst)) {}
 		}
 
 		void ensure(Type id) {
@@ -573,9 +600,9 @@ namespace ecss {
 		}
 
 		std::atomic<Table*>       mTable{ nullptr };
-		// Own line: written once, but sharing with mTable would invalidate the pointer
+		// Own line: written seldom, but sharing with mTable would invalidate the pointer
 		// every take() reads.
-		alignas(64) std::atomic<bool> mContended{ false }; ///< Latches on the first lost CAS.
+		alignas(64) std::atomic<bool> mContended{ false }; ///< Set by a collision, cleared by the next step of the hint.
 		alignas(64) std::atomic<size_t> mHint{ 0 };  ///< First word that may hold a free bit.
 
 		std::mutex                mGrowMtx;          ///< Serialises growth only.

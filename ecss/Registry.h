@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <iterator>
 #include <shared_mutex>
 #include <tuple>
 #include <vector>
@@ -457,8 +458,9 @@ namespace ecss {
 		 * @param entity Entity id.
 		 * @return True if the component exists and is alive; false otherwise.
 		 * @complexity O(1).
-		 * @thread_safety Internally synchronized. Lock-free once the type is registered: the
-		 *                slot lookup and the liveness word both come from published snapshots.
+		 * @thread_safety Internally synchronized. Takes no lock once the type is registered: the
+		 *                slot lookup and the liveness word both come from published snapshots. It
+		 *                waits only while another thread is moving this array's sectors.
 		 *                The very first call for a type is not -- getComponentAccess() registers
 		 *                the array under a unique lock -- so touch each type once at startup if
 		 *                that matters. Tells you the component exists, not that its value is
@@ -480,15 +482,10 @@ namespace ecss {
 			// ArraysView::getComponent already does. Pinning here cost two seq_cst RMWs
 			// plus a potential wake syscall, and the shared lock serialised every reader,
 			// for an answer that is inherently a point-in-time sample either way.
-			// findLinearIdx, not findSlot: the latter also resolves the sector's data pointer
-			// through the chunk table, and this answer never looks at the data. That address
-			// computation was the whole difference against a hand-rolled check.
-			const auto idx = container->template findLinearIdx<false>(entity);
-			if (idx == INVALID_IDX) {
-				return false;
-			}
-			return Memory::Sector::isAlive(container->template loadAliveWord<ThreadSafe>(idx),
-			                               access.layout->isAliveMask);
+			// But a sample of something that was true at some moment, also while sectors are being
+			// moved: see aliveWordOf(). It never resolves the sector's data pointer, which this
+			// answer does not need.
+			return Memory::Sector::isAlive(container->aliveWordOf(entity), access.layout->isAliveMask);
 		}
 
 		/**
@@ -595,7 +592,8 @@ namespace ecss {
 			if (batch.empty()) { return; }
 			{
 				const auto guard = detail::writeScope<T>(componentTypeId<T>());
-				getComponentContainer<T>()->template insertBulk<T>(batch.begin(), batch.end());
+				getComponentContainer<T>()->template insertBulk<T>(
+					std::make_move_iterator(batch.begin()), std::make_move_iterator(batch.end()));
 			}
 			tellAdded<T>(batch.begin(), batch.end());
 		}
@@ -680,9 +678,9 @@ namespace ecss {
 			if (auto container = getComponentContainer<T>()) {
 				const auto& layout = container->template getLayoutData<T>();
 				if constexpr (ThreadSafe) {
-					// A whole batch of sectors is touched, so require quiescence rather than
-					// testing them one by one; the wait happens outside the write lock.
-					container->exclusiveWhenQuiescent([&] {
+					// In place, as in destroyEntities(): only the named sectors have to be
+					// unpinned. The wait covers the list as it came, before it is trimmed.
+					container->exclusiveWhenUnpinned(entities.data(), entities.data() + entities.size(), [&] {
 						prepareEntities(entities, container->template sparseCapacity<false>());
 						if (entities.empty()) {
 							return;
@@ -808,6 +806,8 @@ namespace ecss {
 		template <typename... Claims>
 		[[nodiscard]] detail::AccessGuard access() {
 			static_assert(sizeof...(Claims) > 0, "name at least one component type");
+			static_assert(types::areUnique<std::remove_cv_t<typename Claims::Component>...>,
+				"a component type is claimed twice in one access(): Write<T> alone covers reading too");
 			std::array<detail::AccessGuard::Entry, sizeof...(Claims)> claims{
 				detail::AccessGuard::Entry{
 					&typeMutex(componentTypeId<typename Claims::Component>()),
@@ -1961,7 +1961,7 @@ namespace ecss {
 		void tellAdded(It first, It last) {
 			if (const auto* hook = addHook<T>()) {
 				for (auto it = first; it != last; ++it) {
-					hook->listener(it->first, hook->context);
+					hook->listener((*it).first, hook->context);
 				}
 			}
 		}
@@ -2405,10 +2405,12 @@ namespace ecss {
 				&& mMainArray->template getDefragmentationSize<false>() == 0) {
 				constexpr size_t cap =
 					std::remove_reference_t<decltype(mMainArray->mAllocator)>::mChunkCapacity;
+				// Except the one an append on another thread is still building.
+				const size_t built = mMainArray->withoutUnbuiltTail(mSize);
 				size_t idx = 0;
-				for (size_t c = 0; c < mChunksCount && idx < mSize; ++c) {
+				for (size_t c = 0; c < mChunksCount && idx < built; ++c) {
 					T* p = reinterpret_cast<T*>(mChunksSnapshot[c]);
-					const size_t cnt = std::min(cap, mSize - idx);
+					const size_t cnt = std::min(cap, built - idx);
 					for (size_t i = 0; i < cnt; ++i) { func(p[i]); }
 					idx += cnt;
 				}

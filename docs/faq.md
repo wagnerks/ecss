@@ -28,7 +28,9 @@ A: Larger sectors increase memory touched per iteration and slow moves/defrag. K
 ### Q: Is it thread‑safe?
 A: Yes when using `Registry<true>`. Reads take **no lock**: lookups and iteration go through
 seqlock-published snapshots, so `hasComponent` and `each` cost the same as in the plain build
-and scale with threads (6.8x on eight). Structural writes take a unique lock; only the ones
+and scale with threads (6.8x on eight). The one wait a read can meet is short: a view being
+opened, or `hasComponent`, waits out a relocation of that same array already running on another
+thread, so that neither ever sees sectors half moved. Structural writes take a unique lock; only the ones
 that relocate sectors wait on pin counters, and appends do not wait at all.
 
 ---

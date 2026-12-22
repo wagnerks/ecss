@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <unordered_map>
 #include <utility>
@@ -184,7 +185,7 @@ namespace ecss {
 				// either here as well was the whole cost of the buffer -- 90 ns per element
 				// against 13 for the insert it was preparing.
 				if (removals.empty()) {
-					registry.template insertBulk<T>(adds.begin(), adds.end());
+					registry.template insertBulk<T>(std::make_move_iterator(adds.begin()), std::make_move_iterator(adds.end()));
 					clear();
 					return;
 				}
@@ -196,7 +197,7 @@ namespace ecss {
 
 				resolveByLastRecorded();
 				if (!mLiveAdds.empty()) {
-					registry.template insertBulk<T>(mLiveAdds.begin(), mLiveAdds.end());
+					registry.template insertBulk<T>(std::make_move_iterator(mLiveAdds.begin()), std::make_move_iterator(mLiveAdds.end()));
 				}
 				if (!mLiveRemovals.empty()) {
 					registry.template destroyComponent<T>(mLiveRemovals);
@@ -234,7 +235,7 @@ namespace ecss {
 				mLiveAdds.clear();
 				mLiveRemovals.clear();
 				for (const auto& [entity, latest] : mLatest) {
-					if (latest.isAdd) { mLiveAdds.emplace_back(entity, adds[latest.index].second); }
+					if (latest.isAdd) { mLiveAdds.emplace_back(entity, std::move(adds[latest.index].second)); }
 					else { mLiveRemovals.push_back(entity); }
 				}
 			}
