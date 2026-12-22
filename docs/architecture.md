@@ -286,6 +286,9 @@ The system automatically detects component triviality at compile time via `Secto
   ones registered later. Fixed at zero in the non-thread-safe build, where there are no
   lock-free readers to outlive. It counts calls to `tick()` / `update()` from any thread, not
   frames and not readers -- see [How long a snapshot lasts](#how-long-a-snapshot-lasts).
+- `ECSS_BUILD_STATIC` in CMake (`ECSS_COMPILED` and `src/ecss.cpp` without it) to compile what is
+  the same for every component type once for the program instead of in each file. The bodies are
+  in `*.inl` beside the headers; what is inlined in hot loops stays in the headers either way.
 
 ---
 

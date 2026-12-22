@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
-#include <tuple>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -51,8 +51,10 @@ namespace ecss::Memory {
 		uint32_t isNotAliveMask = 0; // Bit mask used to clear liveness (often ~isAliveMask & mask_width).
 		uint16_t offset = 0;	     // Byte offset of the component within the sector data (starts from 0).
 		uint16_t index = 0;          // Index of this component within the sector layout.
+		uint16_t size = 0;           // Bytes the component takes; a whole sector is under 64 KB.
 		bool isTrivial = false;      // True if the component is trivially destructible/copiable/movable.
 		bool isCopyable = false;     // True if the component has a copy constructor; functionTable.copy throws if not.
+		std::string_view name;       // The component's type as the code spells it, for messages.
 	};
 
 	/**
@@ -62,13 +64,18 @@ namespace ecss::Memory {
 	 * instance per distinct type pack in a function-local static, so every array sharing a
 	 * pack shares this object for the lifetime of the process, and the LayoutData records
 	 * live at fixed addresses. Everything that reads a layout therefore holds it by
-	 * const pointer -- the only mutation in the type is create() initialising what it just
-	 * allocated, which is why initData/initLayoutData are private.
+	 * const pointer -- the only mutation in the type is build() initialising what it just
+	 * allocated, which is why build() is private.
+	 *
+	 * All that depends on a component's type is its record, made by recordOf(): the functions
+	 * that move, copy and destroy one, its name, its size and what it can do. The rest is worked
+	 * out from the records by code that is the same for every type, so naming one more type costs
+	 * the compiler a record and not another copy of that code.
 	 * @thread_safety Internally synchronized, because it never changes -- and that applies to
 	 *                every member below. The layout is built once, by create(), and is const from
 	 *                then on, so any number of threads may read it without a lock and none of it
-	 *                can go stale. Only create() and the init* helpers it calls are exclusive,
-	 *                and they run before anything can name the object.
+	 *                can go stale. Only create() is exclusive, and it runs before anything can
+	 *                name the object.
 	 */
 	struct SectorLayoutMeta {
 		// Non-copyable / non-movable: exactly one instance per type pack, shared by every
@@ -80,69 +87,41 @@ namespace ecss::Memory {
 		~SectorLayoutMeta() = default;
 
 	private:
-		/**
-		 * @brief Initialize LayoutData for a single component type U.
-		 *
-		 * Populates per-type metadata: byte offset in the sector data, index,
-		 * liveness bit masks, triviality flag, and the type-erased function table
-		 * (move/copy/destroy).
-		 *
-		 * @tparam U    Component type.
-		 * @param data  LayoutData record to fill.
-		 * @param index Running index (incremented after use). The index determines
-		 *              which liveness bit is used; the mask is (1 << index).
-		 * @param offset Byte offset from the beginning of sector data at which U is stored.
-		 *
-		 * @note U must be move-constructible, and the move must not throw: sectors are relocated
-		 *       in place, so there is no way back from half of one. A move that throws anyway
-		 *       ends the program (std::terminate).
-		 * @note U need not be copyable. Copying one that is not throws std::logic_error.
-		 * @warning The function table stores operations using type-erased lambdas;
-		 *          these must match the object lifetime semantics you expect.
-		 */
-		template<typename U>
-		inline void initLayoutData(LayoutData& data, uint8_t& index, uint16_t offset) const noexcept {
-			static_assert(std::is_move_constructible_v<U>, "Type must be move-constructible for use in SectorsArray");
+		template<typename T>
+		static void moveInto(void* dest, void* src) noexcept { new(dest) T(std::move(*static_cast<T*>(src))); }
 
-			data.typeHash = SectorLayoutMeta::TypeId<U>();
-			data.offset = offset;
-			data.index = index++;
-			data.isAliveMask = static_cast<uint32_t>(1u << data.index);
-			data.isNotAliveMask = ~(data.isAliveMask);
-			data.isTrivial = std::is_trivially_copyable_v<U>;
-			data.isCopyable = std::is_copy_constructible_v<U>;
-			ecss::detail::checkTriviality<U>();
-
-			data.functionTable.move = [](void* dest, void* src) noexcept { new(dest) U(std::move(*static_cast<U*>(src))); };
-
-			data.functionTable.copy = [](void* dest, const void* src)
-			{
-				if constexpr (std::is_copy_constructible_v<U>) {
-					new(dest) U(*static_cast<const U*>(src));
-				}
-				else { throwNotCopyable(); }
-			};
-
-			data.functionTable.destructor = [](void* src) { std::destroy_at(static_cast<U*>(src)); };
+		template<typename T>
+		static void copyInto(void* dest, const void* src) {
+			if constexpr (std::is_copy_constructible_v<T>) {
+				new(dest) T(*static_cast<const T*>(src));
+			}
+			else { throwNotCopyable(); }
 		}
 
+		template<typename T>
+		static void destroyAt(void* src) { std::destroy_at(static_cast<T*>(src)); }
+
 		/**
-		* @brief Initialize an array of LayoutData for a parameter pack of types.
-		*
-		* Uses the compile-time OffsetArray to compute per-type offsets and calls
-		* the single-type initializer for each entry. Offsets now start from 0.
-		*
-		* @tparam U ... Component types to lay out in the sector.
-		*/
-		template<typename... U>
-		inline void initLayoutData() {
-			static_assert(sizeof...(U) <= maxComponentsPerSector, "Too many component types per sector (max 32)");
-			uint8_t counter = 0;
-			// Use EmptyBase for offset calculation - offsets start from 0
-			(initLayoutData<std::remove_const_t<std::remove_pointer_t<std::remove_reference_t<U>>>>(
-				layout[counter], counter, 
-				static_cast<uint16_t>(types::OffsetArray<types::EmptyBase, U...>::offsets[counter])
-			), ...);
+		 * @brief The part of LayoutData that is the component type's own, wherever it is laid out.
+		 *
+		 * @note T must be move-constructible, and the move must not throw: sectors are relocated
+		 *       in place, so there is no way back from half of one. A move that throws anyway
+		 *       ends the program (std::terminate).
+		 * @note T need not be copyable. Copying one that is not throws std::logic_error.
+		 */
+		template<typename T>
+		static LayoutData recordOf() noexcept {
+			static_assert(std::is_move_constructible_v<T>, "Type must be move-constructible for use in SectorsArray");
+			ecss::detail::checkTriviality<T>();
+
+			LayoutData record;
+			record.functionTable = { &moveInto<T>, &copyInto<T>, &destroyAt<T> };
+			record.name = ecss::detail::typeName<T>();
+			record.typeHash = TypeId<T>();
+			record.size = static_cast<uint16_t>(sizeof(T));
+			record.isTrivial = std::is_trivially_copyable_v<T>;
+			record.isCopyable = std::is_copy_constructible_v<T>;
+			return record;
 		}
 
 	public:
@@ -190,27 +169,8 @@ namespace ecss::Memory {
 		 *                returns; afterwards it never changes again.
 		 */
 		template<typename... Types>
-		static inline SectorLayoutMeta* create()
-		{
-			auto meta = new SectorLayoutMeta();
-			meta->initData<Types...>();
-			return meta;
-		}
-
-	private:
-		/**
-		* @brief Compute counts, total size, allocate storage, and populate per-type metadata.
-		*
-		* Initializes:
-		* - `\p count` (number of component types)
-		* - `\p totalSize` (bytes for component payloads, starting from offset 0)
-		* - `\p typeIds` (stable per-process type tokens)
-		* - `\p layout` (array of LayoutData entries)
-		* Also computes `mIsTrivial` (true if all components are trivial) and `mNotCopyableMask`
-		* (the liveness bits of the components that have no copy constructor).
-		*/
-		template<typename... Types>
-		void initData()	{
+		static SectorLayoutMeta* create() {
+			static_assert(sizeof...(Types) <= maxComponentsPerSector, "Too many component types per sector (max 32)");
 			// T, T*, T& and const T all resolve to the same type id (DenseTypeIdGenerator::
 			// getTypeId strips all three), and one id means one layout record. For const that
 			// is exactly right -- view<const T> asks for read-only access to the same object,
@@ -221,35 +181,41 @@ namespace ecss::Memory {
 				"a component is stored by value: name A or const A, not A* or A& -- a pointer "
 				"shares the type id of what it points to but not its size, and would overwrite "
 				"that type's layout record");
-			
+
 			// Chunks come from calloc, which promises alignof(std::max_align_t) and no more,
 			// and sectors are placed at a stride inside them. An alignas(32) or alignas(64)
 			// member would be handed an address that merely looks right in testing.
 			static_assert(((alignof(Types) <= alignof(std::max_align_t)) && ...),
 				"over-aligned component types are not supported: chunk memory comes from "
 				"calloc, which guarantees only max_align_t");
-			
-			// Offsets and the stride are stored as uint16_t. Past 64 KB the cast below wraps
-			// and every sector address after the first is wrong, with nothing to say so.
-			static_assert(types::OffsetArray<types::EmptyBase, Types...>::totalSize
-				<= std::numeric_limits<uint16_t>::max(),
-				"sector larger than 64 KB: component offsets and the stride are uint16_t");
-			
-			count = types::OffsetArray<types::EmptyBase, Types...>::count;
-			totalSize = static_cast<uint16_t>(types::OffsetArray<types::EmptyBase, Types...>::totalSize);
-			size_t idx = 0;
-			((typeIds[idx++] = TypeId<Types>()), ...);
 
-			initLayoutData<Types...>();
-			for (size_t i = 0; i < count; i++) {
-				if (!layout[i].isCopyable) { mNotCopyableMask |= layout[i].isAliveMask; }
+			// Offsets and the stride are stored as uint16_t. Past 64 KB they would wrap and every
+			// sector address after the first be wrong, with nothing to say so.
+			static_assert(types::sectorOffsets<Types...>.stride <= std::numeric_limits<uint16_t>::max(),
+				"sector larger than 64 KB: component offsets and the stride are uint16_t");
+
+			const LayoutData records[] = { recordOf<std::remove_const_t<Types>>()... };
+			return build(records, types::sectorOffsets<Types...>.offsets, sizeof...(Types), types::sectorOffsets<Types...>.stride);
+		}
+
+	private:
+		/// @brief Put the records together: give each its place and its liveness bit, and sum up
+		///        what holds for the sector as a whole.
+		static SectorLayoutMeta* build(const LayoutData* records, const size_t* offsets, size_t count, size_t stride) {
+			auto* meta = new SectorLayoutMeta();
+			meta->count = static_cast<uint8_t>(count);
+			meta->totalSize = static_cast<uint16_t>(stride);
+			for (size_t i = 0; i < count; ++i) {
+				auto& data = meta->layout[i] = records[i];
+				data.offset = static_cast<uint16_t>(offsets[i]);
+				data.index = static_cast<uint16_t>(i);
+				data.isAliveMask = uint32_t{ 1 } << i;
+				data.isNotAliveMask = ~data.isAliveMask;
+				meta->typeIds[i] = data.typeHash;
+				meta->mIsTrivial = meta->mIsTrivial && data.isTrivial;
+				if (!data.isCopyable) { meta->mNotCopyableMask |= data.isAliveMask; }
 			}
-			for (size_t i = 0; i < count; i++) {
-				mIsTrivial = mIsTrivial && layout[i].isTrivial;
-				if (!mIsTrivial) {
-					break;
-				}
-			}
+			return meta;
 		}
 
 	public:
@@ -341,7 +307,6 @@ namespace ecss::Memory {
 		// Iteration needs to know whether a sector holds exactly one component, which is
 		// what makes a chunk a plain array of it. Reads data fixed at construction.
 		uint8_t getTypesCount() const { return count; }
-	private:
 
 	private:
 		inline static constexpr size_t maxComponentsPerSector = 32; // Arbitrary limit for sanity checks.

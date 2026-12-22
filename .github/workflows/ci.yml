@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'ecss/**'
+      - 'src/**'
       - 'tests/**'
       - 'CMakeLists.txt'
       - '.github/workflows/ci.yml'
@@ -13,6 +14,7 @@ on:
     branches: [ "main" ]
     paths:
       - 'ecss/**'
+      - 'src/**'
       - 'tests/**'
       - 'CMakeLists.txt'
       - '.github/workflows/ci.yml'
@@ -45,6 +47,10 @@ jobs:
           - { os: macos-latest,  build_type: Release, profile: default }
           - { os: ubuntu-latest, build_type: Debug,   profile: asan-ubsan }
           - { os: ubuntu-latest, build_type: Debug,   profile: tsan }
+          # The same suite over ECSS_BUILD_STATIC=ON: what is the same for every component
+          # type comes from the library, not from each test file.
+          - { os: ubuntu-latest, build_type: Debug,   profile: compiled }
+          - { os: macos-latest,  build_type: Release, profile: compiled }
 
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -143,6 +149,7 @@ jobs:
             -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -DECSS_BUILD_TESTS=ON \
+            -DECSS_BUILD_STATIC=${{ matrix.profile == 'compiled' && 'ON' || 'OFF' }} \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
@@ -189,7 +196,7 @@ jobs:
   # Windows job (MSVC / clang-cl)
   # -----------------------
   windows-build-and-test:
-    name: windows-latest • ${{ matrix.toolchain }} • ${{ matrix.build_type }}
+    name: windows-latest • ${{ matrix.toolchain }} • ${{ matrix.build_type }}${{ matrix.compiled && ' • compiled' || '' }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -200,6 +207,8 @@ jobs:
           - { toolchain: msbuild, build_type: Release }
           - { toolchain: ninja,   build_type: Debug }
           - { toolchain: ninja,   build_type: Release }
+          - { toolchain: ninja,   build_type: Debug,   compiled: true }
+          - { toolchain: ninja,   build_type: Release, compiled: true }
           - { toolchain: clang-msbuild, build_type: Debug }
           - { toolchain: clang-ninja,   build_type: Debug }
 
@@ -286,6 +295,7 @@ jobs:
           -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
           -DECSS_BUILD_TESTS=ON
+          -DECSS_BUILD_STATIC=${{ matrix.compiled && 'ON' || 'OFF' }}
           -DCMAKE_C_COMPILER=cl
           -DCMAKE_CXX_COMPILER=cl
 

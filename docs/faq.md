@@ -229,6 +229,23 @@ from `/W3` (what CMake and MSBuild projects use by default); GCC and clang repor
 
 ---
 
+### Q: How do I make a project with ECSS build faster?
+A: Set `ECSS_BUILD_STATIC` to `ON` before adding ECSS. Growing and compacting arrays, finding a
+slot, registering types, destroying entities, waiting -- none of that depends on a component's
+type, and header-only every file that uses a registry compiles it again. With the option it is
+compiled once, in `src/ecss.cpp`; walking a view, looking a component up and constructing one stay
+in the headers, where they are inlined. Without CMake, add `src/ecss.cpp` to the program and
+define `ECSS_COMPILED` for every file that includes ECSS.
+
+Only registries with the default allocator are in the library. `Registry<true, MyAllocator>` works
+too, built in each file that uses it, as before.
+
+What is left is the cost of the component types themselves: each type a file adds, reads or views
+is a little more code to generate there. A file that only names entity ids should include
+`<ecss/Fwd.h>`, which costs nothing.
+
+---
+
 ### Q: Are there global singletons or hidden systems?
 A: One, and it is worth knowing about: component type ids come from a single process-wide
 counter, so the same type gets the same id in every registry. That is what makes a lookup one

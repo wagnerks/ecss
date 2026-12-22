@@ -130,6 +130,19 @@ namespace ecss {
 	class ArraysView;
 
 	/**
+	 * @brief Metadata for accessing a component type inside a sectors array.
+	 *
+	 * Used internally by ArraysView iterator to map component offsets/masks.
+	 */
+	struct TypeAccessInfo {
+		static constexpr uint8_t kMainIteratorIdx = 255; ///< Sentinel for "main" component (no secondary iterator).
+
+		uint32_t typeAliveMask		= 0; ///< Bit mask for liveness.
+		uint16_t typeOffsetInSector = 0; ///< Byte offset within sector memory.
+		uint8_t  iteratorIdx		= kMainIteratorIdx; ///< Which secondary iterator provides this type (or 255 if main).
+	};
+
+	/**
 	 * @brief Central ECS registry that owns component sector arrays, entities and iteration utilities.
 	 *
 	 * @tparam ThreadSafe If true, operations use internal locks / pin counters for safe concurrent access.
@@ -209,71 +222,6 @@ namespace ecss {
 		template<typename T>
 		FORCE_INLINE static ECSType componentTypeId() noexcept { return Memory::DenseTypeIdGenerator::getTypeId<T>(); }
 
-		/// @brief Say so when only some of the named types already have arrays.
-		///
-		/// The assert beside this one is compiled out of a release build, which left the call
-		/// returning in silence there -- the same way the already-grouped case did, and just
-		/// as misleading. @see warnIfGroupingIgnored
-		/// @thread_safety Caller must ensure exclusive access. Reads the live map.
-		template <class... ComponentTypes>
-		void warnPartialGrouping() const noexcept {
-			#ifndef ECSS_NO_GROUPING_WARNINGS
-			std::fprintf(stderr, "ecss: registerArray<");
-			bool first = true;
-			((std::fprintf(stderr, "%s%.*s", first ? "" : ", ",
-				static_cast<int>(detail::typeName<ComponentTypes>().size()),
-				detail::typeName<ComponentTypes>().data()), first = false), ...);
-			std::fprintf(stderr,
-				">() was ignored: some of those types already have arrays and some do\n"
-				"      not, so the group cannot be formed. Register the whole group before\n"
-				"      anything adds one of its members.\n");
-			std::fflush(stderr);
-			#endif
-		}
-
-		/// @brief Say so when registerArray() was asked to group types that are already apart.
-		///
-		/// Registering the same group twice is genuinely idempotent and should say nothing.
-		/// Asking to group types that already live in separate arrays is a different thing: a
-		/// component's layout is fixed when its array is created, so the request cannot be
-		/// honoured and never will be. It used to return without a word, which meant a
-		/// registerArray() written one line too late -- after the addComponent() that registered
-		/// the type implicitly -- looked exactly like one that worked.
-		///
-		/// Define ECSS_NO_GROUPING_WARNINGS to silence it.
-		/// @thread_safety Caller must ensure exclusive access. Reads the live map, so it belongs
-		///                under componentsArrayMapMutex in the thread-safe build.
-		template <class... ComponentTypes>
-		void warnIfGroupingIgnored() const noexcept {
-			if constexpr (sizeof...(ComponentTypes) > 1) {
-				const Memory::SectorsArray<ThreadSafe, Allocator>* const found[] = {
-					mComponentsArraysMap[componentTypeId<ComponentTypes>()]...
-				};
-				bool together = true;
-				for (const auto* a : found) { together = together && a == found[0]; }
-				if (together) { return; }
-
-				// A warning rather than the assert its two neighbours in registerArray() use. Those
-				// guard a state that is actually broken -- a half-registered group. This is a missed
-				// optimisation: everything still works, just in separate arrays. Aborting a debug
-				// build over it would be out of proportion, and it would make the case untestable
-				// in exactly the configuration CI runs.
-				#ifndef ECSS_NO_GROUPING_WARNINGS
-				std::fprintf(stderr, "ecss: registerArray<");
-				bool first = true;
-				((std::fprintf(stderr, "%s%.*s", first ? "" : ", ",
-					static_cast<int>(detail::typeName<ComponentTypes>().size()),
-					detail::typeName<ComponentTypes>().data()), first = false), ...);
-				std::fprintf(stderr,
-					">() was ignored: those types already have separate arrays, and a\n"
-					"      component's layout is fixed when its array is created. Group them\n"
-					"      before the first addComponent() or getComponentContainer() that\n"
-					"      names them. Define ECSS_NO_GROUPING_WARNINGS to silence this.\n");
-				std::fflush(stderr);
-				#endif
-			}
-		}
-
 	public:
 		/// @brief Registry instances cannot be copied; they uniquely own their arrays and entity ids.
 		Registry(const Registry& other) noexcept = delete;
@@ -337,51 +285,14 @@ namespace ecss {
 		 *                maintenance entry point that is safe to call from inside a loop over
 		 *                a view. clear(), defragment() and the array's own defragment() are not.
 		 */
-		void update(bool withDefragment = true) noexcept requires(ThreadSafe) {
-			mNodeBin.tick();    // superseded snapshots past their grace period
-			const auto [begin, end] = registeredArrays();
-			for (auto it = begin; it != end; ++it) {
-				(*it)->tick();  // Free retired memory older than grace period
-				(*it)->processPendingErases(withDefragment);
-			}
-
-			// The other half of clearAsync(): the ids it withheld are released here, once no
-			// array is still carrying the clear it asked for. Until then an id handed back
-			// would name a sector whose components are still there.
-			if (mPendingEntityClear.load(std::memory_order_acquire)) {
-				bool stillPending = false;
-				for (auto it = begin; it != end; ++it) {
-					if ((*it)->hasPendingClear()) { stillPending = true; break; }
-				}
-				// Arrays finish on different calls, and one that finished early may have been
-				// filled again while the last was busy. Those components belong to ids about
-				// to be released, so they go too -- or the ids wait for another call.
-				for (auto it = begin; it != end && !stillPending; ++it) {
-					if (!(*it)->empty() && !(*it)->tryClearImpl()) { stillPending = true; }
-				}
-				if (!stillPending) {
-					clearRelations();   // outside the entities lock, see clear()
-					std::unique_lock lock(mEntitiesMutex);
-					mEntities.clear();
-					mPendingEntityClear.store(false, std::memory_order_release);
-				}
-			}
-		}
+		void update(bool withDefragment = true) noexcept requires(ThreadSafe);
 
 		/**
 		 * @brief Maintenance pass (non-thread-safe build): optionally defragment arrays immediately.
 		 * @param withDefragment If true, compacts arrays that request it.
 		 * @thread_safety Not applicable (single-threaded build).
 		 */
-		void update(bool withDefragment = true) noexcept requires(!ThreadSafe) {
-			for (auto* array : mComponentsArrays) {
-				if (withDefragment) {
-					if (array->needDefragment()) {
-						array->defragment();
-					}
-				}
-			}
-		}
+		void update(bool withDefragment = true) noexcept requires(!ThreadSafe);
 
 		/**
 		 * @brief Process one tick of the grace period for retired memory.
@@ -401,14 +312,7 @@ namespace ecss {
 		/// @thread_safety Internally synchronized. Advances the grace-period counters and frees
 		///                what has expired; takes each bin's mutex only when it has something in
 		///                it, and never waits for a reader.
-		size_t tick() noexcept {
-			size_t freed = mNodeBin.tick();
-			const auto [begin, end] = registeredArrays();
-			for (auto it = begin; it != end; ++it) {
-				freed += (*it)->tick();
-			}
-			return freed;
-		}
+		size_t tick() noexcept;
 
 		/**
 		 * @brief Set the grace period (in ticks) before retired memory is freed.
@@ -428,28 +332,7 @@ namespace ecss {
 		 *                period never shortens the life of something already queued. Zero is the
 		 *                one value that would be unsafe here and it is refused: see below.
 		 */
-		void setRetireGracePeriod(uint32_t ticks) noexcept {
-			if constexpr (ThreadSafe) {
-				// Zero means "free on release, nothing lock-free is reading" -- true of
-				// Registry<false> and of nothing else. Honouring it here would hand a reader
-				// that is mid-walk a chunk that has already been freed, so it is clamped
-				// rather than obeyed.
-				assert(ticks != 0
-					&& "a thread-safe registry cannot retire with no grace period; "
-					   "lock-free readers need the blocks to outlive them");
-				if (ticks == 0) { ticks = 1; }
-			}
-
-			// Remembered as well as applied. Arrays registered later used to be built with the
-			// default and never told, so the setting quietly covered only whatever happened to
-			// exist when it was called.
-			mRetireGracePeriod.store(ticks, std::memory_order_seq_cst);
-
-			const auto [begin, end] = registeredArrays();
-			for (auto it = begin; it != end; ++it) {
-				(*it)->setRetireGracePeriod(ticks);
-			}
-		}
+		void setRetireGracePeriod(uint32_t ticks) noexcept;
 
 	public:
 		/**
@@ -641,23 +524,8 @@ namespace ecss {
 		template <class T>
 		void destroyComponent(EntityId entity) noexcept {
 			const auto guard = detail::writeScope<T>(componentTypeId<T>());
-			if (auto container = getComponentContainer<T>()) {
-				if constexpr (ThreadSafe) {
-					// Lock-free presence check before locking (see destroySector).
-					if (!container->template containsSector<false>(entity)) {
-						return;
-					}
-					// Destroys one member in place -- only that sector must be unpinned.
-					container->exclusiveWhenUnpinned(entity, [&] {
-						const auto idx = container->template findLinearIdx<false>(entity);
-						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
-					});
-				}
-				else {
-					const auto idx = container->template findLinearIdx<false>(entity);
-					if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
-				}
-			}
+			const auto access = getComponentAccess<T>();
+			if (access) { destroyMember(*access.array, *access.layout, entity); }
 		}
 
 		/**
@@ -675,32 +543,8 @@ namespace ecss {
 			if (entities.empty()) {return;}
 			const auto guard = detail::writeScope<T>(componentTypeId<T>());
 
-			if (auto container = getComponentContainer<T>()) {
-				const auto& layout = container->template getLayoutData<T>();
-				if constexpr (ThreadSafe) {
-					// In place, as in destroyEntities(): only the named sectors have to be
-					// unpinned. The wait covers the list as it came, before it is trimmed.
-					container->exclusiveWhenUnpinned(entities.data(), entities.data() + entities.size(), [&] {
-						prepareEntities(entities, container->template sparseCapacity<false>());
-						if (entities.empty()) {
-							return;
-						}
-
-						for (const auto sectorId : entities) {
-							const auto idx = container->template findLinearIdx<false>(sectorId);
-							if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
-						}
-					});
-				}
-				else {
-					prepareEntities(entities, container->template sparseCapacity<false>());
-
-					for (const auto sectorId : entities) {
-						const auto idx = container->template findLinearIdx<false>(sectorId);
-						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
-					}
-				}
-			}
+			const auto access = getComponentAccess<T>();
+			if (access) { destroyMembers(*access.array, *access.layout, entities); }
 		}
 
 		/**
@@ -1057,31 +901,7 @@ namespace ecss {
 		 *
 		 *                clearAsync() is the deferred form, safe to call from anywhere.
 		 */
-		void clear() noexcept {
-			if constexpr (ThreadSafe) {
-				{
-					const auto [begin, end] = registeredArrays();
-					for (auto it = begin; it != end; ++it) {
-						(*it)->clear();
-					}
-				}
-
-				// Before the entities lock, not under it. A thread holding a relation view may be
-				// waiting for that lock (getAllEntities), and then neither side could move.
-				clearRelations();
-				std::unique_lock lock(mEntitiesMutex);
-				mEntities.clear();
-				mPendingEntityClear.store(false, std::memory_order_release);
-			}
-			else {
-				for (auto* array : mComponentsArrays) {
-					array->clear();
-				}
-
-				mEntities.clear();
-				clearRelations();
-			}
-		}
+		void clear() noexcept;
 
 		/**
 		 * @brief Ask every array to clear itself at the next safe point, instead of now.
@@ -1104,16 +924,7 @@ namespace ecss {
 		 * @thread_safety Internally synchronized. One relaxed store per array plus the id set;
 		 *                nothing is waited for.
 		 */
-		void clearAsync() noexcept {
-			if constexpr (ThreadSafe) {
-				const auto [begin, end] = registeredArrays();
-				for (auto it = begin; it != end; ++it) { (*it)->clearAsync(); }
-				mPendingEntityClear.store(true, std::memory_order_release);
-			}
-			else {
-				clear();
-			}
-		}
+		void clearAsync() noexcept;
 
 		/**
 		 * @brief Defragment all arrays (compacts fragmented dead slots).
@@ -1123,19 +934,7 @@ namespace ecss {
 		 *                the deferred form: it skips busy arrays and picks them up next time, which
 		 *                makes it safe to call from inside a loop over a view.
 		 */
-		void defragment() noexcept {
-			if constexpr(ThreadSafe) {
-				const auto [begin, end] = registeredArrays();
-				for (auto it = begin; it != end; ++it) {
-					(*it)->defragment();
-				}
-			}
-			else {
-				for (auto* array : mComponentsArrays) {
-					array->defragment();
-				}
-			}
-		}
+		void defragment() noexcept;
 
 		/**
 		 * @brief Explicitly register (group) component types into a shared sectors array.
@@ -1151,83 +950,7 @@ namespace ecss {
 		 */
 		template<typename... ComponentTypes>
 		void registerArray(uint32_t capacity = 0, Allocator allocator = {}) noexcept {
-			if constexpr (ThreadSafe) {
-				Memory::SectorsArray<ThreadSafe, Allocator>* sectorsArray;
-				{
-					auto lock = std::unique_lock(componentsArrayMapMutex);
-
-					bool anyPresent = ((mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()] != nullptr) || ...);
-					bool allPresent = ((mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()] != nullptr) && ...);
-					if (anyPresent && !allPresent) {
-						warnPartialGrouping<ComponentTypes...>();
-						assert(false && "Partial registerArray across mixed components is not allowed");
-						return;
-					}
-
-					bool isCreated = true;
-					((isCreated = isCreated && mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()]), ...);
-					if (isCreated) {
-						warnIfGroupingIgnored<ComponentTypes...>();
-						return;
-					}
-
-					ECSType maxId = 0;
-					((maxId = std::max(maxId, componentTypeId<ComponentTypes>())), ...);
-					if (maxId >= mComponentsArraysMap.size()) {
-						mComponentsArraysMap.resize(maxId + 1);
-					}
-
-					sectorsArray = Memory::SectorsArray<ThreadSafe, Allocator>::template create<ComponentTypes...>(std::move(allocator));
-					// Whatever setRetireGracePeriod() last asked for applies to this one too.
-					// Only in the thread-safe build: the plain one deliberately runs at zero,
-					// having no lock-free readers for the blocks to outlive.
-					if constexpr (ThreadSafe) {
-						sectorsArray->setRetireGracePeriod(
-							mRetireGracePeriod.load(std::memory_order_seq_cst));
-					}
-					mComponentsArrays.push_back(sectorsArray);
-					((mComponentsArraysMap[componentTypeId<ComponentTypes>()] = sectorsArray), ...);
-					// Resolve each component's LayoutData once, here, where the pack is still a
-					// compile-time thing. Every later lookup would otherwise re-derive it by
-					// scanning the layout's type tokens, which is what made a grouped array
-					// cost more per query the more types it held.
-					recordLayouts<ComponentTypes...>(sectorsArray);
-					publishRegistered();
-				}
-
-				sectorsArray->reserve(capacity);
-			}
-			else {
-				Memory::SectorsArray<ThreadSafe, Allocator>* sectorsArray;
-				bool anyPresent = ((mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()] != nullptr) || ...);
-				bool allPresent = ((mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()] != nullptr) && ...);
-				if (anyPresent && !allPresent) {
-					warnPartialGrouping<ComponentTypes...>();
-					assert(false && "Partial registerArray across mixed components is not allowed");
-					return;
-				}
-
-				bool isCreated = true;
-				((isCreated = isCreated && mComponentsArraysMap.size() > componentTypeId<ComponentTypes>() && mComponentsArraysMap[componentTypeId<ComponentTypes>()]), ...);
-				if (isCreated) {
-					warnIfGroupingIgnored<ComponentTypes...>();
-					return;
-				}
-
-				ECSType maxId = 0;
-				((maxId = std::max(maxId, componentTypeId<ComponentTypes>())), ...);
-				if (maxId >= mComponentsArraysMap.size()) {
-					mComponentsArraysMap.resize(maxId + 1);
-				}
-
-				sectorsArray = Memory::SectorsArray<ThreadSafe, Allocator>::template create<ComponentTypes...>(std::move(allocator));
-				mComponentsArrays.push_back(sectorsArray);
-				((mComponentsArraysMap[componentTypeId<ComponentTypes>()] = sectorsArray), ...);
-				recordLayouts<ComponentTypes...>(sectorsArray);
-				publishRegistered();
-
-				sectorsArray->reserve(capacity);
-			}
+			(void)arrayOf<ComponentTypes...>(capacity, &allocator);
 		}
 
 		/**
@@ -1255,7 +978,7 @@ namespace ecss {
 				}
 			}
 
-			return registerArray<T>(), getComponentContainer<T>();
+			return arrayOf<T>(0, nullptr);
 		}
 
 		/// @brief The array holding T together with T's layout record, from one snapshot load.
@@ -1290,7 +1013,7 @@ namespace ecss {
 			// First use of T: register it, then look again. Written as a second lookup rather
 			// than a recursive call because GCC rejects always_inline on a function that calls
 			// itself, even down a branch taken once per component type.
-			registerArray<T>();
+			(void)arrayOf<T>(0, nullptr);
 			return lookupComponentAccess<T>();
 		}
 
@@ -1407,25 +1130,7 @@ namespace ecss {
 		 *                destroy the entity it was given to. Nor does it order this against another
 		 *                thread adding a component or a relation to the same entity.
 		 */
-		void destroyEntity(EntityId entityId) noexcept {
-			// Presence check: cheap lock-free early-out.
-			if (!mEntities.contains(entityId)) return;
-			if (mDestroyListener) {
-				mDestroyListener(entityId, mDestroyContext);
-			}
-			// Destroy components FIRST, under each array's write lock.
-			destroySector(entityId);
-			// Same for relations. If an edge outlived the id, the next entity that gets this id
-			// would silently inherit the edge.
-			const EntityId oneId[1] = { entityId };
-			sweepRelations(oneId, oneId + 1);
-			// Release the id only AFTER the components are gone. This ordering is what
-			// closes the window where a concurrent takeEntity() could recycle the id while
-			// destroySector was still walking the component arrays and would then destroy
-			// the freshly emplaced components. It is program order, not the mutex, that
-			// provided it -- so it survives the id set becoming lock-free.
-			mEntities.erase(entityId);
-		}
+		void destroyEntity(EntityId entityId) noexcept;
 
 		/**
 		 * @brief Destroy a batch of entities and all their components (sequential per-array).
@@ -1440,77 +1145,7 @@ namespace ecss {
 		/// @note Far cheaper than a loop of destroyEntity(): one lock and one pass per array
 		///       rather than per entity -- 14.3 ns per entity against 74.4.
 		/// @thread_safety Internally synchronized; blocks, but only on the named entities' sectors.
-		void destroyEntities(std::vector<EntityId>& entities) noexcept {
-			if (entities.empty()) {
-				return;
-			}
-			// Checking costs 0.18 ns per entity, sorting 3.4 on an already-ordered list and 47
-			// on a shuffled one. Callers usually have order for free -- ids gathered by walking
-			// a view or getAllEntities() come out ascending -- and were paying for a pass that
-			// had nothing to do.
-			if (!std::is_sorted(entities.begin(), entities.end())) {
-				std::sort(entities.begin(), entities.end());
-			}
-
-			// After the sort, so that an id the list names twice is told of once: the listener
-			// is where state kept outside the registry is freed.
-			if (mDestroyListener) {
-				EntityId told = INVALID_ID;
-				for (const auto entityId : entities) {
-					if (entityId != told && mEntities.contains(entityId)) {
-						mDestroyListener(entityId, mDestroyContext);
-					}
-					told = entityId;
-				}
-			}
-
-			auto destroyInArray = [&](auto* array, const EntityId* begin, const EntityId* end) {
-				// The list is sorted, so from the first id past this array's sparse capacity
-				// onwards nothing can be in it. Read under the caller's lock.
-				const auto cap = static_cast<EntityId>(array->template sparseCapacity<false>());
-				const EntityId* const trimmedEnd = std::lower_bound(begin, end, cap);
-				if (trimmedEnd == begin) { return; }
-
-				for (auto p = begin; p != trimmedEnd; ++p) {
-					const auto idx = array->template findLinearIdx<false>(*p);
-					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
-				}
-			};
-
-			if constexpr (ThreadSafe) {
-				const auto [begin, end] = registeredArrays();
-				for (auto it = begin; it != end; ++it) {
-					auto* array = *it;
-					// Destroying in place moves no sector, so only the sectors being destroyed
-					// need to be unpinned. exclusiveWhenQuiescent waited for every pin and hold
-					// on the array instead, and one unrelated holder is enough to stall it: a
-					// camera pinning a Transform stopped a world unload that never touched that
-					// entity. This matches what destroySector() already did for a single id.
-					//
-					// The wait covers the whole list while destroyInArray trims it to the
-					// array's capacity, and that direction is the safe one. Trimming the wait to
-					// match would mean reading the capacity out here, before the lock; if it grew
-					// in between, the destroy would reach an id nothing had waited for -- a
-					// pinned sector destroyed underneath its holder.
-					array->exclusiveWhenUnpinned(entities.data(), entities.data() + entities.size(), [&] {
-						destroyInArray(array, entities.data(), entities.data() + entities.size());
-					});
-				}
-			}
-			else {
-				for (auto* array : mComponentsArrays) {
-					destroyInArray(array, entities.data(), entities.data() + entities.size());
-				}
-			}
-
-			// Drop relations before the ids go back to the pool, same as destroyEntity(). One
-			// lock per relation storage for the whole batch, not one per entity.
-			sweepRelations(entities.data(), entities.data() + entities.size());
-
-			// One operation per word rather than per id: the list is sorted by now, so runs of
-			// ids share a word and clear together.
-			mEntities.erase(entities.data(), entities.data() + entities.size());
-		}
+		void destroyEntities(std::vector<EntityId>& entities) noexcept;
 
 		/// @brief Defragment the container for component T (if it exists).
 		/// @thread_safety Internally synchronized; blocks. Waits until this one array carries no
@@ -1529,41 +1164,13 @@ namespace ecss {
 		 * @brief Destroy a single entity across all arrays (internal helper).
 		 * @param entityId Entity id.
 		 */
-		void destroySector(EntityId entityId) noexcept {
-			if constexpr (ThreadSafe) {
-				// Snapshot walk: this runs once per destroyEntity, and the old form took a
-				// registry-global shared_lock and heap-copied the array list every time.
-				const auto [begin, end] = registeredArrays();
+		void destroySector(EntityId entityId) noexcept;
 
-				for (auto it = begin; it != end; ++it) {
-					auto* array = *it;
-					// Lock-free presence check first. Taking the write lock and only then asking
-					// whether the entity is even in this array made destroyEntity cost one lock
-					// acquisition per *registered* array rather than per array the entity is
-					// actually in -- 20.7 ns with one array, 116 ns with nine.
-					//
-					// A concurrent addComponent for this entity could land just after the check,
-					// but destroying an entity while another thread adds components to it is
-					// already unordered; within one thread program order settles it.
-					if (!array->template containsSector<false>(entityId)) {
-						continue;
-					}
-					// In-place destroy of one sector: only that sector must be unpinned, and
-					// the wait must not happen under the write lock (it would deadlock any
-					// pin holder that still needs the shared lock).
-					array->exclusiveWhenUnpinned(entityId, [&] {
-						auto idx = array->template findLinearIdx<false>(entityId);
-						if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
-					});
-				}
-			}
-			else {
-				for (auto array : mComponentsArrays) {
-					auto idx = array->template findLinearIdx<false>(entityId);
-					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
-				}
-			}
-		}
+		/// @brief Destroy the component @p layout describes, of one entity. @see destroyComponent
+		void destroyMember(Memory::SectorsArray<ThreadSafe, Allocator>& array, const Memory::LayoutData& layout, EntityId entity) noexcept;
+
+		/// @brief The same for a list, which is sorted and trimmed to what the array can hold.
+		void destroyMembers(Memory::SectorsArray<ThreadSafe, Allocator>& array, const Memory::LayoutData& layout, std::vector<EntityId>& entities) noexcept;
 
 		/**
 		 * @brief Utility: pin multiple components and invoke f(entity, comps...).
@@ -1623,44 +1230,60 @@ namespace ecss {
 		///
 		/// Allocated one at a time and never moved, so a guard can hold a pointer across the
 		/// growth another thread's first claim on a new type causes.
-		std::shared_mutex& typeMutex(ECSType type) {
-			{
-				auto shared = std::shared_lock(mTypeMutexesGrowth);
-				if (type < mTypeMutexes.size() && mTypeMutexes[type]) { return *mTypeMutexes[type]; }
-			}
-			auto unique = std::unique_lock(mTypeMutexesGrowth);
-			if (type >= mTypeMutexes.size()) { mTypeMutexes.resize(static_cast<size_t>(type) + 1); }
-			if (!mTypeMutexes[type]) { mTypeMutexes[type] = std::make_unique<std::shared_mutex>(); }
-			return *mTypeMutexes[type];
+		std::shared_mutex& typeMutex(ECSType type);
+
+		/// @brief The array of these component types, made if there is none. @see arrayOfTypes
+		template<typename... ComponentTypes>
+		Memory::SectorsArray<ThreadSafe, Allocator>* arrayOf(uint32_t capacity, Allocator* allocator) noexcept {
+#ifdef ECSS_NO_GROUPING_WARNINGS
+			constexpr bool tellIgnored = false;
+#else
+			constexpr bool tellIgnored = true;
+#endif
+			const ECSType types[] = { componentTypeId<ComponentTypes>()... };
+			return arrayOfTypes(types, sizeof...(ComponentTypes),
+				&Memory::SectorsArray<ThreadSafe, Allocator>::template layoutOf<ComponentTypes...>,
+				capacity, allocator, tellIgnored);
 		}
 
-		/// @brief Note where each component's layout record lives, while the pack is still a
-		/// compile-time list. Caller holds componentsArrayMapMutex (TS build).
-		template <class... ComponentTypes>
-		void recordLayouts(Memory::SectorsArray<ThreadSafe, Allocator>* array) {
-			ECSType maxId = 0;
-			((maxId = std::max(maxId, componentTypeId<ComponentTypes>())), ...);
-			if (maxId >= mComponentsLayoutsMap.size()) {
-				mComponentsLayoutsMap.resize(maxId + 1, nullptr);
-				mComponentsMetaMap.resize(maxId + 1, nullptr);
-			}
-			((mComponentsLayoutsMap[componentTypeId<ComponentTypes>()] =
-				&array->template getLayoutData<ComponentTypes>()), ...);
-			((mComponentsMetaMap[componentTypeId<ComponentTypes>()] = array->getLayout()), ...);
-		}
+		/**
+		 * @brief arrayOf(), told the types by number. Everything but the numbers and the layout is
+		 *        the same for all types, so there is one copy of it.
+		 * @param types The number of each component type, in the order of the layout.
+		 * @param layoutOf Gives the layout; asked only if the array has to be made, or a message
+		 *        has to name the types.
+		 * @param allocator Moved into the array if it has to be made; nullptr for a default one.
+		 * @param tellIgnored Whether a group that cannot be formed is told of on stderr.
+		 * @return The array of the first type; nullptr if only some of the types have arrays.
+		 */
+		Memory::SectorsArray<ThreadSafe, Allocator>* arrayOfTypes(const ECSType* types, size_t count,
+			const Memory::SectorLayoutMeta* (*layoutOf)(), uint32_t capacity, Allocator* allocator, bool tellIgnored) noexcept;
+
+		/// @brief Say on stderr which registerArray() came to nothing, and why.
+		static void reportGroupIgnored(const Memory::SectorLayoutMeta& group, const char* why) noexcept;
+
+		/**
+		 * @brief Find where a view gets each of its component types, and open the arrays among
+		 *        them that are not its main one.
+		 * @param arrays The array of each component type; the first is the main one, already open.
+		 * @param layouts The layout record of each component type in its array.
+		 * @param holds Gets a hold on each array opened, at the place of the first type it gives;
+		 *        nullptr if the view is to hold nothing.
+		 * @param types [out] Where to find each component type.
+		 * @param opened [out] The arrays opened, each once; room for @p count - 1.
+		 * @param chunks [out] What each of them has for chunks.
+		 */
+		static void openForView(Memory::SectorsArray<ThreadSafe, Allocator>* const* arrays, const Memory::LayoutData* const* layouts, size_t count,
+			[[maybe_unused]] Memory::StructuralHold* holds, TypeAccessInfo* types,
+			Memory::SectorsArray<ThreadSafe, Allocator>** opened, typename Allocator::ChunksView* chunks) noexcept;
 
 		/// @brief Give the arrays a view is about to open the pass update() would have given
 		/// them. Nothing here waits: an array someone is iterating is left alone.
 		template<typename... Components>
 		FORCE_INLINE void maintainFor() noexcept {
 			if (!loadAutoMaintenance()) [[likely]] { return; }
-			(maintainArrayFor<Components>(), ...);
+			(maintainArray(getComponentContainer<Components>()), ...);
 			maintainOneInRotation();
-		}
-
-		template<typename T>
-		void maintainArrayFor() noexcept {
-			if (auto* array = getComponentContainer<T>()) { maintainArray(array); }
 		}
 
 		/// @brief Also give one array nobody is looking at its turn.
@@ -1675,43 +1298,11 @@ namespace ecss {
 		/// it per view would collapse the window under exactly the load it exists to survive.
 		/// Auto maintenance moves the erase and compaction pass off the frame; it does not
 		/// remove the update() call.
-		void maintainOneInRotation() noexcept {
-			// Not on every view. The rotation exists so an array nobody iterates is still
-			// reached eventually, and once every kRotationStride views is enough for that.
-			// Charging every view was measurable at +36 ns, a quarter of what opening a view
-			// costs; the curve flattens by a stride of four (+23 ns) and gains nothing after,
-			// so four it is -- four times the coverage of sixteen for the same price.
-			// Racy on purpose: the ticket only decides whose turn it is.
-			const auto ticket = mMaintainCursor.fetch_add(1, std::memory_order_relaxed);
-			if ((ticket % kRotationStride) != 0) [[likely]] { return; }
-
-			const auto [begin, end] = registeredArrays();
-			const auto count = static_cast<size_t>(end - begin);
-			if (count == 0) { return; }
-			maintainArray(begin[(ticket / kRotationStride) % count]);
-		}
+		void maintainOneInRotation() noexcept;
 
 		static constexpr size_t kRotationStride = 4;
 
-		void maintainArray(Memory::SectorsArray<ThreadSafe, Allocator>* array) noexcept {
-			if constexpr (ThreadSafe) {
-				// Neither bin is ticked here, and for the same reason. A grace period counts how
-				// long a lock-free reader might still be walking a buffer that was replaced --
-				// it is a claim about readers, not about how many views have opened since. This
-				// runs per array per view, so ticking from here made the window collapse under
-				// exactly the load it exists to survive: a loop that opens views quickly spends
-				// the whole period in microseconds, and a program that opens none never spends
-				// it at all. update() ticks both, at the rate a frame actually passes.
-				array->processPendingErases(true);
-			}
-			else {
-				// No holds exist here to make compaction unsafe, but a view that is already
-				// open would still be reading the array this is about to move sectors in, and
-				// the plain build has no way to know. Callers who nest views this way should
-				// leave the switch off; the same rule as calling update() mid-iteration.
-				if (array->needDefragment()) { array->defragment(); }
-			}
-		}
+		void maintainArray(Memory::SectorsArray<ThreadSafe, Allocator>* array) noexcept;
 
 		/// @brief Publish a fresh snapshot. Caller holds componentsArrayMapMutex (TS build).
 		///
@@ -1724,48 +1315,7 @@ namespace ecss {
 		/// every node instead made a registry's snapshot memory quadratic in the number of
 		/// component types registered: one node per registerArray(), each sized by the type
 		/// count, which reached 4.4 MB at 400 types.
-		void publishRegistered() {
-			using ArrayPtr = Memory::SectorsArray<ThreadSafe, Allocator>*;
-
-			const size_t mapCount = mComponentsArraysMap.size();
-			const size_t listCount = mComponentsArrays.size();
-
-			// Every member is pointer-sized, and sizeof(Registered) is a multiple of that, so
-			// laying the arrays out back to back keeps each of them aligned.
-			static_assert(sizeof(Registered) % alignof(void*) == 0, "array suffix would be misaligned");
-			const size_t bytes = sizeof(Registered)
-				+ mapCount * sizeof(ArrayPtr)
-				+ mapCount * sizeof(const Memory::LayoutData*)
-				+ mapCount * sizeof(const Memory::SectorLayoutMeta*)
-				+ listCount * sizeof(ArrayPtr);
-
-			auto* raw = static_cast<std::byte*>(std::malloc(bytes));
-			if (!raw) { return; }                     // out of memory: keep serving the old one
-			auto* node = new (raw) Registered{};
-
-			std::byte* cursor = raw + sizeof(Registered);
-			const auto carve = [&cursor](size_t count, size_t size) {
-				std::byte* p = cursor;
-				cursor += count * size;
-				return p;
-			};
-			node->mapCount = mapCount;
-			node->map = reinterpret_cast<ArrayPtr*>(carve(mapCount, sizeof(ArrayPtr)));
-			node->layout = reinterpret_cast<const Memory::LayoutData**>(carve(mapCount, sizeof(const Memory::LayoutData*)));
-			node->meta = reinterpret_cast<const Memory::SectorLayoutMeta**>(carve(mapCount, sizeof(const Memory::SectorLayoutMeta*)));
-			node->listCount = listCount;
-			node->list = reinterpret_cast<ArrayPtr*>(carve(listCount, sizeof(ArrayPtr)));
-
-			for (size_t i = 0; i < mapCount; ++i) {
-				node->map[i] = mComponentsArraysMap[i];
-				node->layout[i] = i < mComponentsLayoutsMap.size() ? mComponentsLayoutsMap[i] : nullptr;
-				node->meta[i] = i < mComponentsMetaMap.size() ? mComponentsMetaMap[i] : nullptr;
-			}
-			for (size_t i = 0; i < listCount; ++i) { node->list[i] = mComponentsArrays[i]; }
-
-			auto* superseded = mRegistered.exchange(node, std::memory_order_release);
-			if (superseded) { mNodeBin.retire(superseded); }
-		}
+		void publishRegistered();
 
 		/// @brief Lock-free view over the registered arrays, for maintenance walks.
 		/// Returns {begin, end}; empty when nothing has been registered yet.
@@ -1900,10 +1450,7 @@ namespace ecss {
 		/// Destruction calls this before the ids go back to the pool. Otherwise an edge could
 		/// end up attached to the next entity that reuses the id. One lock per storage for the
 		/// whole batch.
-		void sweepRelations(const EntityId* first, const EntityId* last) noexcept {
-			if (first == last) { return; }
-			for (auto* storage : relationSnapshot()) { storage->removeIncident(first, last); }
-		}
+		void sweepRelations(const EntityId* first, const EntityId* last) noexcept;
 
 		void clearRelations() noexcept {
 			for (auto* storage : relationSnapshot()) { storage->clearAll(); }
@@ -1985,19 +1532,6 @@ namespace ecss {
 		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> mEntitiesMutex;          ///< Protects entities container (ThreadSafe build).
 		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> componentsArrayMapMutex; ///< Protects component arrays map/list (ThreadSafe build).
 		mutable std::conditional_t<ThreadSafe, std::shared_mutex, Dummy> mRelationsMutex;          ///< Protects the relation storage list (ThreadSafe build).
-	};
-
-	/**
-	 * @brief Metadata for accessing a component type inside a sectors array.
-	 *
-	 * Used internally by ArraysView iterator to map component offsets/masks.
-	 */
-	struct TypeAccessInfo {
-		static constexpr uint8_t kMainIteratorIdx = 255; ///< Sentinel for "main" component (no secondary iterator).
-
-		uint32_t typeAliveMask		= 0; ///< Bit mask for liveness.
-		uint16_t typeOffsetInSector = 0; ///< Byte offset within sector memory.
-		uint8_t  iteratorIdx		= kMainIteratorIdx; ///< Which secondary iterator provides this type (or 255 if main).
 	};
 
 	/**
@@ -2111,7 +1645,6 @@ namespace ecss {
 	class ArraysView final {
 		using Sectors = Memory::SectorsArray<ThreadSafe, Allocator>;
 		using SectorsIt = Sectors::IteratorAlive;
-		using SectorsRangeIt = Sectors::RangedIterator;
 		using TypeInfo = TypeAccessInfo;
 		using SlotInfo = typename Sectors::SlotInfo;
 
@@ -2136,9 +1669,6 @@ namespace ecss {
 		 */
 		class Iterator {
 		public:
-			using SectorArrays = std::array<Sectors*, TypesCount>;
-			using TypeAccessTuple = std::tuple<TypeInfo, decltype((void)sizeof(CompTypes), TypeInfo{})...>;
-
 			using iterator_category = std::forward_iterator_tag;
 			using value_type = std::tuple<EntityId, T*, CompTypes*...>;
 			using difference_type = std::ptrdiff_t;
@@ -2150,16 +1680,23 @@ namespace ecss {
 			Iterator() noexcept = default;
 
 			/**
-			 * @brief Construct iterator with main iterator + secondary arrays.
-			 * @param arrays Array of sector arrays for all involved component types.
+			 * @brief Construct iterator with main iterator + the arrays of the other components.
+			 * @param arrays The array of each component type, the main one first.
+			 * @param holds Gets a hold on each array besides the main one; nullptr if none is to be held.
 			 * @param iterator Alive iterator for main component.
-			 * @param secondary Arrays (+ iterators for ThreadSafe) for component lookup.
+			 * @param rangeFilter Ids to keep to; nullptr for all.
 			 */
-			Iterator(const SectorArrays& arrays, SectorsIt iterator, const std::vector<std::pair<Sectors*, SectorsRangeIt>>& secondary, const Ranges<EntityId>* rangeFilter = nullptr)
+			Iterator(Sectors* const (&arrays)[TypesCount], Memory::StructuralHold* holds, SectorsIt iterator, const Ranges<EntityId>* rangeFilter = nullptr) noexcept
 				: mIterator(std::move(iterator)), mRangeFilter(rangeFilter) {
-				initTypeAccessInfo<T, CompTypes...>(arrays, secondary);
+				const Memory::LayoutData* const layouts[] = {
+					&arrays[0]->template getLayoutData<T>(), &arrays[getIndex<CompTypes>()]->template getLayoutData<CompTypes>()... };
+				Registry<ThreadSafe, Allocator>::openForView(arrays, layouts, TypesCount, holds, mTypeAccessInfo, mSecondaryArrays, mSecondaryChunks);
+				mMainOffset = mTypeAccessInfo[0].typeOffsetInSector;
 				skipOutOfRange();
 			}
+
+			/// @return Whether every component lies in the sectors of the main array.
+			bool isGrouped() const noexcept { return mSecondaryArrays[0] == nullptr; }
 
 			/// @return `(EntityId, T*, CompTypes*...)` for the current alive main component.
 			/// @pre The iterator is not at end. The main pointer is non-null; secondary pointers may be null.
@@ -2197,7 +1734,7 @@ namespace ecss {
 			FORCE_INLINE bool tryInvoke(Func&& func) const noexcept {
 				auto slot = *mIterator;
 				T* main = reinterpret_cast<T*>(slot.data + mMainOffset);
-				if (!(slot.isAlive & std::get<0>(mTypeAccessInfo).typeAliveMask)) return false;
+				if (!(slot.isAlive & mTypeAccessInfo[0].typeAliveMask)) return false;
 				
 				if constexpr (sizeof...(CompTypes) == 0) {
 					func(*main);
@@ -2230,7 +1767,7 @@ namespace ecss {
 			template<typename ComponentType>
 			FORCE_INLINE ComponentType* getComponent(const SlotInfo& slot) const noexcept {
 				constexpr auto idx = getIndex<ComponentType>();
-				const auto& info = std::get<idx>(mTypeAccessInfo);
+				const auto& info = mTypeAccessInfo[idx];
 
 				if (info.iteratorIdx == TypeInfo::kMainIteratorIdx) [[likely]] {
 					return (slot.isAlive & info.typeAliveMask) ? reinterpret_cast<ComponentType*>(slot.data + info.typeOffsetInSector) : nullptr;
@@ -2254,39 +1791,6 @@ namespace ecss {
 			return data ? reinterpret_cast<ComponentType*>(data + info.typeOffsetInSector) : nullptr;
 			}
 
-			template<typename... Types>
-			void initTypeAccessInfo(const SectorArrays& arrays, const std::vector<std::pair<Sectors*, SectorsRangeIt>>& secondary) noexcept {
-				uint8_t arrayIndexes[TypesCount];
-				std::fill_n(arrayIndexes, TypesCount, TypeInfo::kMainIteratorIdx);
-
-				for (const auto& entry : secondary) {
-					auto* arr = entry.first;
-					mSecondaryArrays[mSecondaryCount] = arr;
-					mSecondaryChunks[mSecondaryCount] = arr->loadChunks();
-					for (size_t a = 0; a < TypesCount; ++a) {
-						if (arrays[a] == arr) {
-							arrayIndexes[a] = mSecondaryCount;
-						}
-					}
-					++mSecondaryCount;
-				}
-
-				(initTypeAccessInfoImpl<Types>(arrays[getIndex<T>()], arrays[getIndex<Types>()], arrayIndexes), ...);
-				mMainOffset = std::get<0>(mTypeAccessInfo).typeOffsetInSector;
-			}
-
-			template<typename ComponentType>
-			FORCE_INLINE void initTypeAccessInfoImpl(Sectors* main, Sectors* sectorArray, uint8_t* iteratorIndexes) noexcept {
-				constexpr auto idx = getIndex<ComponentType>();
-				auto& info = std::get<idx>(mTypeAccessInfo);
-				const auto& layout = sectorArray->template getLayoutData<ComponentType>();
-				info.typeAliveMask = layout.isAliveMask;
-				info.typeOffsetInSector = layout.offset;
-				if (sectorArray != main) {
-					info.iteratorIdx = iteratorIndexes[idx];
-				}
-			}
-
 		private:
 			FORCE_INLINE void skipOutOfRange() {
 				if (!mRangeFilter) return;
@@ -2302,7 +1806,7 @@ namespace ecss {
 				}
 			}
 
-			TypeAccessTuple mTypeAccessInfo;
+			TypeInfo		mTypeAccessInfo[TypesCount];
 			Sectors*		mSecondaryArrays[CTCount ? CTCount : 1] = {};
 			/// Chunk snapshot per secondary array, taken once so the per-element lookup does
 			/// not re-read the seqlock.
@@ -2310,7 +1814,6 @@ namespace ecss {
 			SectorsIt		mIterator;
 			const Ranges<EntityId>* mRangeFilter = nullptr;
 			uint16_t		mMainOffset = 0;
-			uint8_t			mSecondaryCount = 0;
 		};
 
 		/// @return Iterator to first alive element (or end if empty).
@@ -2321,11 +1824,11 @@ namespace ecss {
 
 	public:
 		/// @brief Construct a full-range view (Ranged=false specialization).
-		explicit ArraysView(Registry<ThreadSafe, Allocator>* manager) noexcept requires (!Ranged) { init(manager); }
+		explicit ArraysView(Registry<ThreadSafe, Allocator>* manager) noexcept requires (!Ranged) { init(manager, nullptr); }
 		/// @brief Construct a ranged view limited to @p ranges (Ranged=true specialization).
 		/// @param manager Registry whose component arrays are viewed.
 		/// @param ranges Half-open entity-id ranges to visit. An empty set visits no entities.
-		explicit ArraysView(Registry<ThreadSafe, Allocator>* manager, const Ranges<EntityId>& ranges = {}) noexcept requires (Ranged) { init(manager, ranges); }
+		explicit ArraysView(Registry<ThreadSafe, Allocator>* manager, const Ranges<EntityId>& ranges = {}) noexcept requires (Ranged) { init(manager, &ranges); }
 
 		/// A view is a fixed place, not a value. Its cached begin iterator points into the
 		/// view's own mRanges, so a copy or a move would leave that iterator addressing the
@@ -2459,131 +1962,59 @@ namespace ecss {
 		}
 
 	private:
-		void init(Registry<ThreadSafe, Allocator>* manager, const Ranges<EntityId>& ranges = {}) {
-			auto arrays = initArrays<CompTypes..., T>(manager);
-			SectorsIt it;
+		/// @param ranges Ids to keep to; nullptr for all.
+		void init(Registry<ThreadSafe, Allocator>* manager, [[maybe_unused]] const Ranges<EntityId>* ranges) {
+			static_assert(types::areUnique<T, CompTypes...>, "Duplicates detected in types");
+			Sectors* const arrays[] = {
+				manager->template getComponentContainer<T>(), manager->template getComponentContainer<CompTypes>()... };
+			mMainArray = arrays[0];
 
-			{
-				auto mainArr = arrays[getIndex<T>()];
-				mMainArray = mainArr;
+			Memory::StructuralHold* holds = nullptr;
+			if constexpr (Ranged) {
+				// Entity ids, as they are asked for: they are filtered during iteration.
+				mRanges = *ranges;
+				mRanges.mergeIntersections();
+			}
+			if constexpr (ThreadSafe) {
+				// A hold, not a pin: what iteration needs is that the array is not
+				// compacted, and a hold expresses exactly that without every thread
+				// piling onto one sector counter. Also when the array is empty: a secondary
+				// one with memory to spare may be added to while the view is open, and
+				// those components are handed out like any others.
+				bool reads = true;
+				if constexpr (Ranged) { reads = !mRanges.empty(); }
+				if (reads) { holds = mHolds; }
 				// The hold first. Until it is taken the array may be compacted, and a size
 				// read before that counts slots the array no longer has -- each() would walk
 				// them, handing out components that were moved away or destroyed.
-				auto effectiveRanges = initRange(mainArr, ranges, getIndex<T>());
-				// No lock: the size, the chunk table and the dense view all come from
-				// lock-free snapshots, and the hold keeps what they describe where it is.
-				mSize = mainArr->template size<false>();
-				const auto chunks = mainArr->mAllocator.loadChunks();
-				mChunksSnapshot = chunks.chunks;
-				mChunksCount = chunks.count;
-				
-				// Determine iteration bounds
-				size_t startIdx = 0;
-				size_t endIdx = mSize;
-				
-				if constexpr (Ranged) {
-					if (!effectiveRanges.empty()) {
-						// Convert SectorId range bounds to linear indices using binary search
-						// Load atomic view snapshot for thread-safe access
-						auto view = mainArr->mDenseArrays.loadView();
-						const auto* ids = view.ids;
-						// Find start: first linear index where mIds[idx] >= range.first
-						{
-							size_t lo = 0, hi = mSize;
-							while (lo < hi) {
-								size_t mid = lo + (hi - lo) / 2;
-								if (ids[mid] < effectiveRanges.ranges.front().first) lo = mid + 1;
-								else hi = mid;
-							}
-							startIdx = lo;
-						}
-						// Find end: first linear index where mIds[idx] >= range.last (for last range)
-						{
-							size_t lo = 0, hi = mSize;
-							while (lo < hi) {
-								size_t mid = lo + (hi - lo) / 2;
-								if (ids[mid] < effectiveRanges.ranges.back().second) lo = mid + 1;
-								else hi = mid;
-							}
-							endIdx = lo;
-						}
-					}
-				}
-				
-				// Note: isPacked=false because we're filtering by a specific component's alive mask,
-				// not just checking if any component is alive. mDefragmentSize==0 only means no dead
-				// sectors, not that all sectors have this specific component.
-				it = SectorsIt(mainArr, startIdx, endIdx, mainArr->template getLayoutData<T>().isAliveMask, false);
-				if constexpr (Ranged) {
-					mRanges = effectiveRanges;
-				}
+				if (holds) { holds[0] = mMainArray->holdStructure(); }
 			}
 
-		auto secondary = collectSecondaryArrays(arrays, ranges);
-		if constexpr (Ranged) {
-			mBeginIt = Iterator{ arrays, it, secondary, &mRanges };
-		} else {
-			mBeginIt = Iterator{ arrays, it, secondary };
-		}
-			
-			mIsGrouped = secondary.empty();
-		}
-		
-		/// @brief Initialize effective iteration ranges, and hold the array if thread-safe.
-		Ranges<EntityId> initRange(Sectors* sectorsArray, const Ranges<EntityId>& _ranges, size_t i = 0) {
-			Ranges<EntityId> ranges = _ranges;
+			// No lock: the size, the chunk table and the dense view all come from
+			// lock-free snapshots, and the hold keeps what they describe where it is.
+			mSize = mMainArray->template size<false>();
+			const auto chunks = mMainArray->mAllocator.loadChunks();
+			mChunksSnapshot = chunks.chunks;
+			mChunksCount = chunks.count;
 
+			// Determine iteration bounds
+			size_t startIdx = 0;
+			size_t endIdx = mSize;
+			const Ranges<EntityId>* filter = nullptr;
 			if constexpr (Ranged) {
-				// Convert entity id ranges to linear index ranges
-				// For simplicity, keep ranges as-is (they will be filtered during iteration)
-				ranges.mergeIntersections();
-
-				if constexpr (ThreadSafe) {
-					// A hold, not a pin: what iteration needs is that the array is not
-					// compacted, and a hold expresses exactly that without every thread
-					// piling onto one sector counter. Also when the array is empty: a secondary
-					// one with memory to spare may be added to while the view is open, and
-					// those components are handed out like any others.
-					if (!ranges.empty()) {
-						mHolds[i] = sectorsArray->holdStructure();
-					}
+				filter = &mRanges;
+				if (!mRanges.empty()) {
+					startIdx = mMainArray->firstNotBelow(mRanges.ranges.front().first, mSize);
+					endIdx = mMainArray->firstNotBelow(mRanges.ranges.back().second, mSize);
 				}
 			}
-			else {
-				size_t last;
-				if constexpr (ThreadSafe) {
-					mHolds[i] = sectorsArray->holdStructure();
-					last = sectorsArray->template size<false>();
-				}
-				else {
-					last = sectorsArray->size();
-				}
-				ranges.ranges.clear();
-				ranges.ranges.emplace_back(0u, static_cast<SectorId>(last));
-			}
 
-			return ranges;
-		}
-
-		/// @brief Collect secondary arrays (with iterators for ThreadSafe mode).
-		std::vector<std::pair<Sectors*, SectorsRangeIt>> collectSecondaryArrays(const std::array<Sectors*, TypesCount>& arrays, const Ranges<EntityId>& ranges) {
-			std::vector<std::pair<Sectors*, SectorsRangeIt>> secondary;
-			secondary.reserve(TypesCount - 1);
-			auto main = arrays[0];
-			for (auto i = 1u; i < arrays.size(); i++) {
-				auto arr = arrays[i];
-				if (arr == main || std::find_if(secondary.begin(), secondary.end(), [arr](const auto& p){ return p.first == arr; }) != secondary.end()) { continue; }
-				if constexpr (ThreadSafe) {
-					// Translate the id ranges into this array's linear index range. Nothing is
-					// pinned here -- the view's structural hold is what keeps the bounds valid.
-					// The secondary RangedIterator is never read (component lookups go through
-					// findSlot), so we do not build it.
-					initRange(arr, ranges, i);
-				}
-				// Non-ThreadSafe uses direct lookup; iterator is unused either way.
-				secondary.emplace_back(arr, SectorsRangeIt{});
-			}
-			return secondary;
+			// Note: isPacked=false because we're filtering by a specific component's alive mask,
+			// not just checking if any component is alive. mDefragmentSize==0 only means no dead
+			// sectors, not that all sectors have this specific component.
+			mBeginIt = Iterator{ arrays, holds,
+				SectorsIt(mMainArray, startIdx, endIdx, mMainArray->template getLayoutData<T>().isAliveMask, false), filter };
+			mIsGrouped = mBeginIt.isGrouped();
 		}
 
 		/// @brief Get compile-time index of a given component type within the typelist.
@@ -2593,22 +2024,11 @@ namespace ecss {
 			else { return types::typeIndex<ComponentType, CompTypes...> + 1; }
 		}
 
-		/// @brief Resolve and fetch all involved sectors arrays (lazily creates if needed).
-		template<typename... Types>
-		FORCE_INLINE std::array<Sectors*, TypesCount> initArrays(Registry<ThreadSafe, Allocator>* registry) noexcept {
-			std::array<Sectors*, TypesCount> arrays;
-
-			static_assert(types::areUnique<Types...>, "Duplicates detected in types");
-			((arrays[getIndex<Types>()] = registry->template getComponentContainer<Types>()), ...);
-
-			return arrays;
-		}
-
 	private:
 		struct Dummy{};
 		/// One structural hold per distinct array, keeping the iteration bounds valid for the
 		/// lifetime of the view.
-		std::conditional_t<ThreadSafe, std::array<Memory::StructuralHold, TypesCount>, Dummy> mHolds;
+		std::conditional_t<ThreadSafe, Memory::StructuralHold[TypesCount], Dummy> mHolds;
 
 #ifndef NDEBUG
 		/// A view reads its component types for as long as it lives, which is what lets the
@@ -2629,3 +2049,5 @@ namespace ecss {
 		std::conditional_t<Ranged, Ranges<EntityId>, Dummy> mRanges;
 	};
 } // namespace ecss
+
+#include <ecss/Registry.inl>

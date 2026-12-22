@@ -1119,7 +1119,7 @@ TEST(Regression_LayoutInvariant, InsertFromAForeignLayoutIsRefused) {
 #endif
 
 TEST(Regression_LayoutCache, EveryTypeInAGroupResolvesToItsOwnRecord) {
-	// recordLayouts() fills one entry per pack member; a fold that wrote only the first or
+	// Registering a group fills one entry per type; a loop that wrote only the first or
 	// the last would leave the others pointing at the wrong component's mask.
 	Registry<false> reg;
 	reg.registerArray<RPos, RVel, RInt>();

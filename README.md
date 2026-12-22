@@ -27,7 +27,7 @@ Sectors live inside chunked storage that grows by powers of two. Offsets are com
 - Deferred erase + opportunistic / explicit defragmentation (alive runs compacted left)
 - Dense reflection: a small integer per component type, assigned on first use from one
   process-wide counter and shared by every registry
-- Header‑only style integration, no external deps (C++20/23 stdlib only)
+- Header‑only, or [compiled once](#faster-builds-ecss-compiled-once) for faster builds; no external deps (C++20/23 stdlib only)
 
 ## 🧠 Design Principles
 - Branch‑lean inner loops (mask test + pointer arithmetic only)
@@ -153,6 +153,18 @@ add_subdirectory(external/ecss)
 target_link_libraries(my_app PRIVATE ecss)
 ```
 Manual: copy headers & `target_include_directories()`.
+
+### Faster builds: ECSS compiled once
+ECSS is header-only by default. In a project where many files use it, turn on
+
+```cmake
+set(ECSS_BUILD_STATIC ON)   # before add_subdirectory() / FetchContent_MakeAvailable()
+```
+
+and the code that is the same for every component type is compiled once, into a static library,
+rather than again in each file. Nothing changes in how the registry is used, and what is worth
+inlining stays in the headers. Without CMake: add `src/ecss.cpp` to the program and define
+`ECSS_COMPILED` for every file of it.
 
 ## 🧪 Benchmarks
 Live dashboard: https://wagnerks.github.io/ecss_benchmarks  (compares iteration & structural ops against other ECS libraries under large entity counts).
