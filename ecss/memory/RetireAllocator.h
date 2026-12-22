@@ -18,6 +18,11 @@ namespace ecss::Memory {
 	 * This allows concurrent readers to safely finish using old memory even after
 	 * a container reallocation.
 	 *
+	 * The period is a count of calls and nothing else. The bin does not know who is reading:
+	 * a reader that loaded a block before it was retired may use it until the tick() that ends
+	 * the period -- the third by default, whichever threads they come from -- and not after.
+	 * Keeping readers shorter than that is on whoever ticks.
+	 *
 	 * Usage patterns:
 	 * 1. Call tick() once per frame/update cycle to gradually free old memory
 	 * 2. Call drainAll() to immediately free everything (use only at safe points)

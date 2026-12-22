@@ -318,8 +318,14 @@ namespace ecss {
 		 * Safe to call from anywhere, including from inside a loop over a view: nothing here
 		 * waits. Deferred erases only destroy components in place, and compaction is attempted
 		 * rather than awaited -- an array that something is iterating right now is left for the
-		 * next call. Calling it more than once a frame is harmless; calling it at a quiet point
-		 * simply means more of the work lands on the first try.
+		 * next call. Calling it at a quiet point simply means more of the work lands on the
+		 * first try.
+		 *
+		 * Once a frame is the right number. Every call is a tick() of the grace period, and the
+		 * period counts calls from all threads together: the third one after a buffer was
+		 * replaced frees it, also under a view that was opened before and is still walking it.
+		 * So a loop over a view that adds components of the type it iterates may contain one
+		 * call, not three. @see setRetireGracePeriod()
 		 *
 		 * To compact regardless of who is iterating, and to wait for them, call
 		 * SectorsArray::defragment() on the array directly.
@@ -345,6 +351,12 @@ namespace ecss {
 				bool stillPending = false;
 				for (auto it = begin; it != end; ++it) {
 					if ((*it)->hasPendingClear()) { stillPending = true; break; }
+				}
+				// Arrays finish on different calls, and one that finished early may have been
+				// filled again while the last was busy. Those components belong to ids about
+				// to be released, so they go too -- or the ids wait for another call.
+				for (auto it = begin; it != end && !stillPending; ++it) {
+					if (!(*it)->empty() && !(*it)->tryClearImpl()) { stillPending = true; }
 				}
 				if (!stillPending) {
 					clearRelations();   // outside the entities lock, see clear()
@@ -376,8 +388,9 @@ namespace ecss {
 		 * Call this once per frame/update cycle. Memory blocks that have waited
 		 * the full grace period (default 3 ticks) will be freed.
 		 * 
-		 * This is safe to call while iterators may be active in other threads -
-		 * only sufficiently old memory (older than grace period) will be freed.
+		 * This is safe to call while iterators may be active in other threads, as long as none
+		 * of them outlives the grace period: it is a count of calls, from any thread, and does
+		 * not look at who is still reading.
 		 * 
 		 * @note In non-thread-safe mode memory is freed as it is released, so this is a
 		 *       no-op returning zero. It stays callable in both modes.
@@ -402,8 +415,9 @@ namespace ecss {
 		 * Higher values = safer but more memory usage.
 		 * Lower values = less memory but risk of use-after-free if iterators live long.
 		 * 
-		 * Default is 3 ticks, which is safe for typical game loops where
-		 * iterators don't survive across frames.
+		 * Default is 3 ticks, which is safe where tick() or update() is called once a frame and
+		 * iterators don't survive across frames. A view kept open for longer, or several calls
+		 * a frame, need a period to match.
 		 * 
 		 * @note The non-thread-safe build fixes this at zero and ignores the setter.
 		 * 
@@ -632,27 +646,13 @@ namespace ecss {
 					}
 					// Destroys one member in place -- only that sector must be unpinned.
 					container->exclusiveWhenUnpinned(entity, [&] {
-						auto idx = container->template findLinearIdx<false>(entity);
-						if (idx != INVALID_IDX) {
-							auto& isAlive = container->template getIsAliveRef<false>(idx);
-							auto before = isAlive;
-							Memory::Sector::destroyMember<ThreadSafe>(container->mAllocator.at(idx), isAlive, container->template getLayoutData<T>());
-							if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-								container->incDefragmentSize();
-							}
-						}
+						const auto idx = container->template findLinearIdx<false>(entity);
+						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
 					});
 				}
 				else {
-					auto idx = container->template findLinearIdx<false>(entity);
-					if (idx != INVALID_IDX) {
-						auto& isAlive = container->template getIsAliveRef<false>(idx);
-						auto before = isAlive;
-						Memory::Sector::destroyMember<ThreadSafe>(container->mAllocator.at(idx), isAlive, container->template getLayoutData<T>());
-						if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-							container->incDefragmentSize();
-						}
-					}
+					const auto idx = container->template findLinearIdx<false>(entity);
+					if (idx != INVALID_IDX) { container->destroyMemberAt(idx, container->template getLayoutData<T>()); }
 				}
 			}
 		}
@@ -684,16 +684,8 @@ namespace ecss {
 						}
 
 						for (const auto sectorId : entities) {
-							// Use findSlot for single lookup
-							auto slotInfo = container->template findSlot<false>(sectorId);
-							if (slotInfo) {
-								auto& isAlive = container->template getIsAliveRef<false>(slotInfo.linearIdx);
-								auto before = isAlive;
-								Memory::Sector::destroyMember<ThreadSafe>(slotInfo.data, isAlive, layout);
-								if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-									container->incDefragmentSize();
-								}
-							}
+							const auto idx = container->template findLinearIdx<false>(sectorId);
+							if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
 						}
 					});
 				}
@@ -701,16 +693,8 @@ namespace ecss {
 					prepareEntities(entities, container->template sparseCapacity<false>());
 
 					for (const auto sectorId : entities) {
-						// Use findSlot for single lookup
-						auto slotInfo = container->template findSlot<false>(sectorId);
-						if (slotInfo) {
-							auto& isAlive = container->template getIsAliveRef<false>(slotInfo.linearIdx);
-							auto before = isAlive;
-							Memory::Sector::destroyMember<ThreadSafe>(slotInfo.data, isAlive, layout);
-							if (before != isAlive && !Memory::Sector::isSectorAlive(isAlive)) {
-								container->incDefragmentSize();
-							}
-						}
+						const auto idx = container->template findLinearIdx<false>(sectorId);
+						if (idx != INVALID_IDX) { container->destroyMemberAt(idx, layout); }
 					}
 				}
 			}
@@ -725,6 +709,9 @@ namespace ecss {
 		 *          asserts in debug) rather than repointing the array at a foreign layout:
 		 *          the sector size and the liveness bits would no longer describe the bytes,
 		 *          and the registry would still route B to a different array anyway.
+		 * @warning Every component alive in the source must have a copy constructor. One that has
+		 *          none cannot be copied, and since nothing may be thrown from here that ends the
+		 *          program, as does a copy constructor that throws. Move the array in instead.
 		 * @thread_safety Internally synchronized; blocks. Replaces the whole array, so it waits
 		 *                until the destination carries no pins and no open views.
 		 */
@@ -1104,6 +1091,10 @@ namespace ecss {
 		 * still alive, and the new entity would read the old one's components as its own.
 		 * So contains() keeps reporting them until the clear has really happened.
 		 *
+		 * The clear happens when it finishes, not when it is asked for: an entity made in
+		 * between is cleared with the rest. To fill a world again, do it once an entity from
+		 * the old one is no longer contained.
+		 *
 		 * @note Asked for, not promised. @see clear(), update()
 		 * @thread_safety Internally synchronized. One relaxed store per array plus the id set;
 		 *                nothing is waited for.
@@ -1404,6 +1395,12 @@ namespace ecss {
 		 *                array holding the entity is asked to destroy in place, which waits for that
 		 *                one sector to carry no pins. Arrays that do not hold it are skipped without
 		 *                taking their lock. A pin this thread holds on the entity deadlocks.
+		 *
+		 *                One destroyer per entity: that is the caller's to arrange. Two threads
+		 *                destroying the same id, with a third taking ids, is a race the registry
+		 *                does not settle -- the slower of the two may find the id alive again and
+		 *                destroy the entity it was given to. Nor does it order this against another
+		 *                thread adding a component or a relation to the same entity.
 		 */
 		void destroyEntity(EntityId entityId) noexcept {
 			// Presence check: cheap lock-free early-out.
@@ -1411,8 +1408,7 @@ namespace ecss {
 			if (mDestroyListener) {
 				mDestroyListener(entityId, mDestroyContext);
 			}
-			// Destroy components FIRST, under each array's write lock. If a concurrent
-			// destroyEntity(same id) races us, per-array destroy is idempotent and safe.
+			// Destroy components FIRST, under each array's write lock.
 			destroySector(entityId);
 			// Same for relations. If an edge outlived the id, the next entity that gets this id
 			// would silently inherit the edge.
@@ -1443,14 +1439,6 @@ namespace ecss {
 			if (entities.empty()) {
 				return;
 			}
-			if (mDestroyListener) {
-				for (const auto entityId : entities) {
-					if (mEntities.contains(entityId)) {
-						mDestroyListener(entityId, mDestroyContext);
-					}
-				}
-			}
-
 			// Checking costs 0.18 ns per entity, sorting 3.4 on an already-ordered list and 47
 			// on a shuffled one. Callers usually have order for free -- ids gathered by walking
 			// a view or getAllEntities() come out ascending -- and were paying for a pass that
@@ -1459,8 +1447,19 @@ namespace ecss {
 				std::sort(entities.begin(), entities.end());
 			}
 
+			// After the sort, so that an id the list names twice is told of once: the listener
+			// is where state kept outside the registry is freed.
+			if (mDestroyListener) {
+				EntityId told = INVALID_ID;
+				for (const auto entityId : entities) {
+					if (entityId != told && mEntities.contains(entityId)) {
+						mDestroyListener(entityId, mDestroyContext);
+					}
+					told = entityId;
+				}
+			}
+
 			auto destroyInArray = [&](auto* array, const EntityId* begin, const EntityId* end) {
-				const auto layout = array->getLayout();
 				// The list is sorted, so from the first id past this array's sparse capacity
 				// onwards nothing can be in it. Read under the caller's lock.
 				const auto cap = static_cast<EntityId>(array->template sparseCapacity<false>());
@@ -1468,11 +1467,8 @@ namespace ecss {
 				if (trimmedEnd == begin) { return; }
 
 				for (auto p = begin; p != trimmedEnd; ++p) {
-					auto slotInfo = array->template findSlot<false>(*p);
-					if (slotInfo) {
-						Memory::Sector::destroySectorData<ThreadSafe>(slotInfo.data, array->template getIsAliveRef<false>(slotInfo.linearIdx), layout);
-						array->incDefragmentSize();
-					}
+					const auto idx = array->template findLinearIdx<false>(*p);
+					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 				}
 			};
 
@@ -1552,20 +1548,14 @@ namespace ecss {
 					// pin holder that still needs the shared lock).
 					array->exclusiveWhenUnpinned(entityId, [&] {
 						auto idx = array->template findLinearIdx<false>(entityId);
-						if (idx != INVALID_IDX) {
-							Memory::Sector::destroySectorData<ThreadSafe>(array->mAllocator.at(idx), array->template getIsAliveRef<false>(idx), array->getLayout());
-							array->incDefragmentSize();
-						}
+						if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 					});
 				}
 			}
 			else {
 				for (auto array : mComponentsArrays) {
 					auto idx = array->template findLinearIdx<false>(entityId);
-					if (idx != INVALID_IDX) {
-						Memory::Sector::destroySectorData<ThreadSafe>(array->mAllocator.at(idx), array->template getIsAliveRef<false>(idx), array->getLayout());
-						array->incDefragmentSize();
-					}
+					if (idx != INVALID_IDX) { array->destroySectorAt(idx); }
 				}
 			}
 		}
@@ -2469,14 +2459,16 @@ namespace ecss {
 			{
 				auto mainArr = arrays[getIndex<T>()];
 				mMainArray = mainArr;
+				// The hold first. Until it is taken the array may be compacted, and a size
+				// read before that counts slots the array no longer has -- each() would walk
+				// them, handing out components that were moved away or destroyed.
+				auto effectiveRanges = initRange(mainArr, ranges, getIndex<T>());
 				// No lock: the size, the chunk table and the dense view all come from
-				// lock-free snapshots, and pinning validates itself against the structural
-				// epoch rather than relying on the shared lock.
+				// lock-free snapshots, and the hold keeps what they describe where it is.
 				mSize = mainArr->template size<false>();
 				const auto chunks = mainArr->mAllocator.loadChunks();
 				mChunksSnapshot = chunks.chunks;
 				mChunksCount = chunks.count;
-				auto effectiveRanges = initRange(mainArr, ranges, getIndex<T>());
 				
 				// Determine iteration bounds
 				size_t startIdx = 0;
@@ -2530,7 +2522,7 @@ namespace ecss {
 			mIsGrouped = secondary.empty();
 		}
 		
-		/// @brief Initialize effective iteration ranges (and pin upper bound if thread-safe).
+		/// @brief Initialize effective iteration ranges, and hold the array if thread-safe.
 		Ranges<EntityId> initRange(Sectors* sectorsArray, const Ranges<EntityId>& _ranges, size_t i = 0) {
 			Ranges<EntityId> ranges = _ranges;
 
@@ -2542,8 +2534,10 @@ namespace ecss {
 				if constexpr (ThreadSafe) {
 					// A hold, not a pin: what iteration needs is that the array is not
 					// compacted, and a hold expresses exactly that without every thread
-					// piling onto one sector counter.
-					if (!ranges.empty() && sectorsArray->template size<false>() != 0) {
+					// piling onto one sector counter. Also when the array is empty: a secondary
+					// one with memory to spare may be added to while the view is open, and
+					// those components are handed out like any others.
+					if (!ranges.empty()) {
 						mHolds[i] = sectorsArray->holdStructure();
 					}
 				}

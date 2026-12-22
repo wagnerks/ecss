@@ -1567,6 +1567,36 @@ public:
 	template<bool TS = ThreadSafe>
 	void tryDefragment() { TS_GUARD_S(TS && ThreadSafe, UNIQUE, if (mPinsCounter.hasAnyPins()) return;, defragmentImpl();); }
 
+	/// @brief Destroy everything in the sector at @p linearIdx, in place.
+	///
+	/// The one way a whole sector dies without the array moving, so what has to be true
+	/// afterwards is settled here: a slot is counted as dead once, however many calls agree
+	/// that it is, and an erase that was put off for this sector is off the queue. The queue
+	/// names a sector by id, and once the sector is dead the id may go to a new entity -- the
+	/// wish was about the old one.
+	/// @thread_safety Caller must ensure exclusive access: the write lock, and that sector
+	///                unpinned. The body given to exclusiveWhenUnpinned() has both.
+	void destroySectorAt(size_t linearIdx) {
+		auto& alive = mDenseArrays.isAliveAt(linearIdx);
+		if (Sector::isSectorAlive(alive)) {
+			Sector::destroySectorData<ThreadSafe>(mAllocator.at(linearIdx), alive, getLayout());
+			incDefragmentSize();
+		}
+		dropPendingErase(mDenseArrays.idAt(linearIdx));
+	}
+
+	/// @brief Destroy one component of the sector at @p linearIdx, in place. @see destroySectorAt()
+	/// @thread_safety Caller must ensure exclusive access, as destroySectorAt().
+	void destroyMemberAt(size_t linearIdx, const LayoutData& layout) {
+		auto& alive = mDenseArrays.isAliveAt(linearIdx);
+		const auto before = alive;
+		Sector::destroyMember<ThreadSafe>(mAllocator.at(linearIdx), alive, layout);
+		if (before != alive && !Sector::isSectorAlive(alive)) {
+			incDefragmentSize();
+			dropPendingErase(mDenseArrays.idAt(linearIdx));
+		}
+	}
+
 	/// @thread_safety Internally synchronized. One relaxed increment of the dead-slot counter.
 	void incDefragmentSize(uint32_t count = 1) { mDefragmentSize.fetch_add(count, std::memory_order_relaxed); }
 
@@ -1597,8 +1627,8 @@ public:
 	 * Call this once per frame/update cycle. Memory blocks that have waited
 	 * the full grace period (default 3 ticks) will be freed.
 	 * 
-	 * This is safe to call while iterators may be active - only sufficiently
-	 * old memory (older than grace period) will be freed.
+	 * This is safe to call while iterators may be active, as long as none of them outlives
+	 * the grace period. It counts calls and does not look at who is still reading.
 	 * 
 	 * @note In non-thread-safe mode there is no grace period, so memory is already freed
 	 *       as it is released and this is a no-op returning zero. It stays callable so
@@ -2552,18 +2582,26 @@ private:
 			if (id < mSparseMap.capacity()) {
 				mSparseMap.set(id, INVALID_IDX);
 			}
-			Sector::destroySectorData<ThreadSafe>(mAllocator.at(i), mDenseArrays.isAliveAt(i), getLayout());
+			destroySectorAt(i);
 		}
 
 		if (defragment) {
+			// Every slot of the range is dead and counted by now, and all of them go away here.
+			const auto dead = mDefragmentSize.load(std::memory_order_relaxed);
+			mDefragmentSize.store(dead - std::min(dead, static_cast<uint32_t>(count)), std::memory_order_relaxed);
 			shiftLeftImpl(beginIdx + count, count);
 			auto newSz = sizeImpl() - count;
 			mSize.store(newSz, std::memory_order_relaxed);
 			mDenseArrays.resize(newSz, newSz);
 			mDenseArrays.storeView(newSz);
-		} else {
-			incDefragmentSize(static_cast<uint32_t>(count));
 		}
+	}
+
+	/// @brief Forget an erase put off for @p id. Free when none is queued. @see destroySectorAt()
+	void dropPendingErase(SectorId id) {
+		if (!mHasPendingErase.load(std::memory_order_relaxed)) [[likely]] { return; }
+		std::erase(mPendingErase, id);
+		if (mPendingErase.empty()) { mHasPendingErase.store(false, std::memory_order_release); }
 	}
 
 	void eraseAsyncImpl(SectorId id) requires(ThreadSafe) {
@@ -2574,23 +2612,18 @@ private:
 		// lock rather than trusting it.
 		if (findLinearIdxImpl(id) == INVALID_IDX) { return; }
 
-		if (!mPinsCounter.isPinned(id)) {
-			UNIQUE_LOCK();
-			StructuralEdit edit(*this);
-			// Re-read under unique lock to ensure consistency
-			auto idx = findLinearIdxImpl(id);
-			if (idx == INVALID_IDX) return;
-			
-			if (mPinsCounter.canMoveSector(id)) {
-				mSparseMap.set(id, INVALID_IDX);
-				Sector::destroySectorData<ThreadSafe>(mAllocator.at(idx), mDenseArrays.isAliveAt(idx), getLayout());
-				incDefragmentSize();
-			} else {
-				mPendingErase.push_back(id);
-				mHasPendingErase.store(true, std::memory_order_release);
-			}
-		} else {
-			UNIQUE_LOCK();
+		UNIQUE_LOCK();
+		StructuralEdit edit(*this);
+		// Re-read under unique lock to ensure consistency
+		const auto idx = findLinearIdxImpl(id);
+		if (idx == INVALID_IDX) { return; }
+
+		if (mPinsCounter.canMoveSector(id)) {
+			mSparseMap.set(id, INVALID_IDX);
+			destroySectorAt(idx);
+		} else if (Sector::isSectorAlive(mDenseArrays.isAliveAt(idx))) {
+			// Only what is alive: a dead sector has nothing left to erase, and by the time the
+			// queue is read its id could be a new entity's.
 			mPendingErase.push_back(id);
 			mHasPendingErase.store(true, std::memory_order_release);
 		}
@@ -2612,8 +2645,7 @@ private:
 
 				if (mPinsCounter.canMoveSector(id)) {
 					mSparseMap.set(id, INVALID_IDX);
-					Sector::destroySectorData<ThreadSafe>(mAllocator.at(idx), mDenseArrays.isAliveAt(idx), getLayout());
-					incDefragmentSize();
+					destroySectorAt(idx);
 				} else {
 					mPendingErase.push_back(id);
 					mHasPendingErase.store(true, std::memory_order_release);
@@ -2705,6 +2737,10 @@ private:
 		}
 	}
 
+	/// @brief Replace this array's contents with copies of @p other's.
+	/// @throws std::logic_error if @p other holds a component that cannot be copied; this array is
+	///         left exactly as it was. Or whatever a copy constructor throws, or std::bad_alloc;
+	///         this array is then empty, with every copy made so far destroyed.
 	template<bool T, typename Alloc>
 	void copyImpl(const SectorsArray<T, Alloc>& other) {
 		// Checked before anything is destroyed: on a mismatch the destination is left exactly
@@ -2712,45 +2748,59 @@ private:
 		// bytes through a layout of a different sector size.
 		if (!mAllocator.adoptOrMatchLayout(other.mAllocator)) { return; }
 
+		// And so is this: what counts is what the source holds, not what its layout could hold,
+		// so a group with a move-only member copies while no sector has that member.
+		const auto otherSz = other.sizeImpl();
+		if (const auto notCopyable = getLayout()->getNotCopyableMask()) {
+			for (size_t i = 0; i < otherSz; ++i) {
+				if (other.mDenseArrays.isAliveAt(i) & notCopyable) { throwNotCopyable(); }
+			}
+		}
+
 		clearImpl();
 		shrinkToFitImpl();
 
-		auto otherSz = other.sizeImpl();
-		mSize.store(otherSz, std::memory_order_relaxed);
-		
 		// Copy layout metadata first - required before we can check isTrivial()
 		mAllocator.copyCommonData(other.mAllocator);
-		
-		// For non-trivial types, we must NOT use ChunksAllocator's memcpy-based copy!
-		// Instead: allocate chunks, then properly copy-construct each member via layout.
-		if (getLayout()->isTrivial()) {
-			mAllocator = other.mAllocator;
-		} else {
-			mAllocator.allocate(otherSz);
-		}
-		
-		mDenseArrays.resize(otherSz, otherSz);
-		for (size_t i = 0; i < otherSz; ++i) {
-			mDenseArrays.setIdAt(i, other.mDenseArrays.idAt(i));
-			mDenseArrays.setAliveAt(i, other.mDenseArrays.isAliveAt(i));
-		}
-		
-		if (!getLayout()->isTrivial()) {
-			for (size_t i = 0; i < otherSz; ++i) {
-				uint32_t srcIsAlive = other.mDenseArrays.isAliveAt(i);
-				uint32_t dstIsAlive = 0;
-				Sector::copySectorData(
-					other.mAllocator.at(i), srcIsAlive,
-					mAllocator.at(i), dstIsAlive,
-					getLayout());
-				mDenseArrays.setAliveAt(i, dstIsAlive);
+		const bool trivial = getLayout()->isTrivial();
+
+		try {
+			// For non-trivial types, we must NOT use ChunksAllocator's memcpy-based copy!
+			// Instead: allocate chunks, then properly copy-construct each member via layout.
+			if (trivial) {
+				mAllocator = other.mAllocator;
+			} else {
+				mAllocator.allocate(otherSz);
 			}
+
+			// Every buffer is had before the first object is built. No sector is alive yet, and
+			// none is published.
+			mSparseMap.resize(other.mSparseMap.capacity());
+			mDenseArrays.resize(otherSz, 0);
+			mSize.store(otherSz, std::memory_order_relaxed);
+			for (size_t i = 0; i < otherSz; ++i) {
+				mDenseArrays.setIdAt(i, other.mDenseArrays.idAt(i));
+				mDenseArrays.setAliveAt(i, trivial ? other.mDenseArrays.isAliveAt(i) : 0u);
+			}
+
+			if (!trivial) {
+				for (size_t i = 0; i < otherSz; ++i) {
+					Sector::copySectorData<ThreadSafe>(
+						other.mAllocator.at(i), other.mDenseArrays.isAliveAt(i),
+						mAllocator.at(i), mDenseArrays.isAliveAt(i),
+						getLayout());
+				}
+			}
+		}
+		catch (...) {
+			clearImpl();            // the liveness words say exactly what has been built
+			mDenseArrays.clear(0);  // and the two arrays may have grown unevenly
+			throw;
 		}
 		// Published once, and only here: a sector announced alive before its members are
 		// constructed is one a lock-free reader can pick up and read as raw zeroes.
 		mDenseArrays.storeView(otherSz);
 		
-		mSparseMap.resize(other.mSparseMap.capacity());
 		for (size_t i = 0; i < otherSz; ++i) {
 			mSparseMap.set(mDenseArrays.idAt(i), static_cast<uint32_t>(i));
 		}
