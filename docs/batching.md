@@ -234,8 +234,10 @@ arrays that asked for it.
 
 Nothing in it waits. Deferred erases destroy components in place, and compaction is *attempted*
 — an array something is iterating is skipped and left for the next call. So it can go anywhere
-in the loop, including inside iteration, and more than once: with nothing to do it costs about
-3.5 ns for the whole registry.
+in the loop, including inside iteration: with nothing to do it costs about 3.5 ns for the whole
+registry. Once a frame is the right number — the grace period is counted in calls, from every
+thread together, and three of them free the buffers an open view may still be walking
+([How long a snapshot lasts](architecture.md#how-long-a-snapshot-lasts)).
 
 ```cpp
 reg.update();   // wherever it suits the frame

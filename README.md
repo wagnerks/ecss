@@ -57,7 +57,7 @@ Sectors live inside chunked storage that grows by powers of two. Offsets are com
 | Append | Unique lock only; relocates nothing, so no pin wait
 | Relocating change (middle insert / defrag / clear) | Unique lock + wait for pins and holds, outside the lock
 | In‑place change (destroy / overwrite a member) | Unique lock + that one sector unpinned
-| Reclamation | Retire old buffers, freed after a grace period (deferred)
+| Reclamation | Retire old buffers, freed by the third `update()` after that
 
 Reading costs about the same as the non‑thread‑safe build (1.0–1.3x) and scales: 6.8x on eight
 threads. Only structural changes made one call at a time cost noticeably more — batch them, or
