@@ -17,6 +17,17 @@
 #	define ECSS_TEST_ASAN 0
 #endif
 
+#if defined(__SANITIZE_THREAD__)
+#	define ECSS_TEST_TSAN 1
+#elif defined(__has_feature)
+#	if __has_feature(thread_sanitizer)
+#		define ECSS_TEST_TSAN 1
+#	endif
+#endif
+#ifndef ECSS_TEST_TSAN
+#	define ECSS_TEST_TSAN 0
+#endif
+
 namespace ecss_test {
 	/// Every object of a probed type that is alive right now, by address. A destructor run on
 	/// bytes nobody constructed, or a constructor run over a live object, is counted as an

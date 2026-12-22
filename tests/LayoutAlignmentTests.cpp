@@ -195,7 +195,7 @@ TEST(LayoutLimits, LastOffsetInAGroupedSector) {
 /// table and the next insert wrote through it. The size asked for here, 128 TB in one chunk, is
 /// one no machine grants, so nothing is really allocated.
 TEST(LayoutLimits, NoMemoryForAChunkIsReportedAndLeavesTheArrayWhole) {
-#if ECSS_TEST_ASAN
+#if ECSS_TEST_ASAN || ECSS_TEST_TSAN
 	GTEST_SKIP() << "the sanitizer's allocator ends the process instead of returning null";
 #else
 	struct Whole { std::array<std::uint8_t, 65535> bytes; };
