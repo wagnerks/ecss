@@ -139,6 +139,9 @@ if(ECSS_BUILD_TESTS)
     ecss_compile_fail_test(sector_over_64k    5 "sector larger than 64 KB")
     ecss_compile_fail_test(group_over_64k     6 "sector larger than 64 KB")
     ecss_compile_fail_test(chunk_capacity     7 "ChunkCapacity cannot be rounded up")
+    ecss_compile_fail_test(group_repeats_first  8 "Duplicates detected")
+    ecss_compile_fail_test(group_repeats_later  9 "Duplicates detected")
+    ecss_compile_fail_test(view_repeats_later  10 "Duplicates detected")
 endif()
 
 # ---------------------------------------------------------------------------

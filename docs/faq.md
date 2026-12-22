@@ -109,6 +109,16 @@ shuffled ones, and ids collected from a view already are ascending.
 
 ---
 
+### Q: Can I add a component from one that is already stored?
+A: Copy it first: `const T value = *stored; reg.addComponent<T>(id, value);`. Passing `*stored`
+itself is read too late. An id that lands in the middle shifts the sectors after it, so the
+reference names a neighbour by then; overwriting an entity's component from itself reads it after
+it was destroyed. Debug builds stop with the reason, release builds do not check: the copy would
+otherwise be paid by every insert. An id above every id stored moves nothing and is safe, and so is
+overwriting one entity's component from another's. `CommandBuffer` copies when it records.
+
+---
+
 ### Q: How often should I call `update()`, and where?
 A: Once per frame is typical. In `Registry<true>` placement no longer matters: nothing in
 `update()` waits. Deferred erases destroy components in place, and compaction is attempted

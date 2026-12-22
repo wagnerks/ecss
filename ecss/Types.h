@@ -115,7 +115,7 @@ namespace ecss {
 		constexpr bool areUnique = true;
 
 		template<typename T, typename... Ts>
-		constexpr bool areUnique<T, Ts...> = (!std::is_same_v<T, Ts> && ...);
+		constexpr bool areUnique<T, Ts...> = (!std::is_same_v<T, Ts> && ...) && areUnique<Ts...>;
 
 		template <typename T>
 		constexpr int getIndex(int x = 0) {	return -1; }

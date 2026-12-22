@@ -26,6 +26,10 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <shared_mutex>
 #include <thread>
 #include <utility>
@@ -1649,13 +1653,15 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p data must not be a component of this array that the call itself moves or replaces.
+	///          @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe>
 	std::remove_cvref_t<T>* insert(SectorId sectorId, T&& data) noexcept {
 		using U = std::remove_cvref_t<T>;
 		if constexpr (TS && ThreadSafe) {
 			return exclusiveForInsert(sectorId, [&](size_t pos) {
 				return writeMemberImpl<T>(pos, std::forward<T>(data));
-			});
+			}, [&] { refuseOwnComponent<U>(sectorId, data); });
 		} else {
 			return insertImpl(sectorId, std::forward<T>(data));
 		}
@@ -1669,12 +1675,14 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p args must not refer to a component of this array that the call itself moves or
+	///          replaces. @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe, class... Args>
 	T* emplace(SectorId sectorId, Args&&... args) noexcept {
 		if constexpr (TS && ThreadSafe) {
 			return exclusiveForInsert(sectorId, [&](size_t pos) {
 				return emplaceMemberImpl<T>(pos, std::forward<Args>(args)...);
-			});
+			}, [&] { refuseOwnComponent<T>(sectorId, args...); });
 		} else {
 			return emplaceImpl<T>(sectorId, std::forward<Args>(args)...);
 		}
@@ -1688,6 +1696,8 @@ public:
 	///
 	///                To add from inside a loop over a view, record into an ecss::CommandBuffer
 	///                and apply it once the loop is done.
+	/// @warning @p args must not refer to a component of this array that the call itself moves or
+	///          replaces. @see refuseOwnComponent
 	template<typename T, bool TS = ThreadSafe, class... Args>
 	T* push(SectorId sectorId, Args&&... args) noexcept {
 		if constexpr (sizeof...(Args) == 1 && (std::is_same_v<std::remove_cvref_t<Args>, T> && ...)) {
@@ -1932,6 +1942,9 @@ public:
 
 	/// @brief Acquire (or reuse) the slot for @p sectorId and run @p fn(linearIdx) on it.
 	///
+	/// @p check runs under the lock before anything is moved or replaced; an append does neither
+	/// and skips it.
+	///
 	/// Appends and overwrites only need the target sector unpinned. A middle insert also
 	/// shifts every following sector, so it additionally needs quiescence -- but that is
 	/// only discoverable under the lock, hence the two-tier retry: tryAcquireSlotImpl
@@ -1940,8 +1953,8 @@ public:
 	///                only knowable under the lock. An append or an overwrite of an existing id
 	///                proceeds immediately; an id landing in the middle needs the array quiescent,
 	///                and that wait happens after the lock is dropped.
-	template<typename Fn>
-	auto exclusiveForInsert(SectorId sectorId, Fn&& fn) requires(ThreadSafe) {
+	template<typename Fn, typename Check>
+	auto exclusiveForInsert(SectorId sectorId, Fn&& fn, Check&& check) requires(ThreadSafe) {
 		for (;;) {
 			bool blockedByOtherSectors = false;
 			{
@@ -1966,6 +1979,7 @@ public:
 				// second sees the other, so a pin validated in between cannot survive this.
 				StructuralEdit edit(*this);
 				if (mPinsCounter.canMoveSector(sectorId)) {
+					check();
 					const auto pos = tryAcquireSlotImpl(sectorId);
 					if (pos != kNoSlot) {
 						return fn(pos);
@@ -2395,9 +2409,62 @@ private:
 		}
 	}
 
+	/// @brief Debug builds stop, with the reason on stderr, when writing T for @p sectorId would
+	///        move or destroy something an argument refers to before it has been read.
+	///
+	/// An id that lands in the middle shifts every sector after it, so a reference to a component
+	/// stored there names its neighbour by the time it is read. Overwriting destroys the old value
+	/// first, so a component cannot be built from itself either. Everything else is sound: an
+	/// append moves nothing, sectors before the insert position stay where they are, and one
+	/// entity's component may be overwritten from another's.
+	///
+	/// Release builds do not check and do not copy: the way out is one copy by the caller who
+	/// needs it, where a copy in here would be paid by every insert.
+	///
+	/// Only what an argument refers to is seen, not what a pointer passed by value points at.
+	template<typename T, typename... Args>
+	void refuseOwnComponent([[maybe_unused]] SectorId sectorId, [[maybe_unused]] const Args&... args) const {
+#ifndef NDEBUG
+		if constexpr (sizeof...(Args) != 0) {
+			const auto refusePartsIn = [&](const std::byte* begin, size_t bytes) {
+				const auto from = reinterpret_cast<std::uintptr_t>(begin);
+				if (((reinterpret_cast<std::uintptr_t>(std::addressof(args)) - from < bytes) || ...)) { reportOwnComponent(); }
+			};
+
+			if (sectorId < mSparseMap.capacity()) {
+				if (const auto live = mSparseMap.findIdx(sectorId); live != INVALID_IDX) {
+					refusePartsIn(mAllocator.at(live) + getLayoutData<T>().offset, sizeof(T));
+					return;
+				}
+			}
+
+			const auto count = sizeImpl();
+			auto moved = findInsertPositionImpl(sectorId, count);
+			if (moved < count && mDenseArrays.idAt(moved) == sectorId) { return; }   // a dead entry is reused in place
+			while (moved < count) {
+				const auto run = std::min(count - moved, Allocator::mChunkCapacity - (moved & (Allocator::mChunkCapacity - 1)));
+				refusePartsIn(mAllocator.at(moved), run * getLayout()->getTotalSize());
+				moved += run;
+			}
+		}
+#endif
+	}
+
+#ifndef NDEBUG
+	[[noreturn]] static void reportOwnComponent() {
+		std::fprintf(stderr,
+			"ecss: a component is being added from a reference to one stored in the same array,\n"
+			"      and adding it moves or destroys that one before it is read.\n"
+			"      Copy the value first: const T value = *stored; reg.addComponent<T>(id, value).\n");
+		std::fflush(stderr);
+		assert(false && "ecss: component added from its own array (see stderr)");
+		std::abort();
+	}
+#endif
+
 	/// @brief Store @p data into an already-acquired slot.
 	template<typename T>
-	std::remove_reference_t<T>* writeMemberImpl(size_t pos, T&& data) {
+	std::remove_cvref_t<T>* writeMemberImpl(size_t pos, T&& data) {
 		using U = std::remove_cvref_t<T>;
 
 		std::byte* slotData = mAllocator.at(pos);
@@ -2416,12 +2483,14 @@ private:
 	}
 
 	template<typename T>
-	std::remove_reference_t<T>* insertImpl(SectorId sectorId, T&& data) {
+	std::remove_cvref_t<T>* insertImpl(SectorId sectorId, T&& data) {
+		refuseOwnComponent<std::remove_cvref_t<T>>(sectorId, data);
 		return writeMemberImpl<T>(acquireSlotImpl(sectorId), std::forward<T>(data));
 	}
 
 	template<typename T, class... Args>
 	T* emplaceImpl(SectorId sectorId, Args&&... args) {
+		refuseOwnComponent<T>(sectorId, args...);
 		return emplaceMemberImpl<T>(acquireSlotImpl(sectorId), std::forward<Args>(args)...);
 	}
 

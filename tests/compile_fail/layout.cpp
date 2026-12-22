@@ -8,6 +8,7 @@
 using namespace ecss;
 
 struct Fine { double v; };
+struct Tag { int v; };
 struct alignas(32) Aligned32 { float v[8]; };
 struct alignas(64) Aligned64 { float v[16]; };
 struct alignas(128) Aligned128 { float v[32]; };
@@ -34,5 +35,11 @@ int main() {
 #elif ECSS_CASE == 7
 	Memory::ChunksAllocator<0x80000001u> chunks; // rounds up to 2^32, which wraps to zero
 	(void)chunks;
+#elif ECSS_CASE == 8
+	reg.registerArray<Fine, Half64K, Fine>();
+#elif ECSS_CASE == 9
+	reg.registerArray<Fine, Tag, Tag>();       // the repeat is not of the first type
+#elif ECSS_CASE == 10
+	(void)reg.view<Fine, Tag, Tag>();
 #endif
 }

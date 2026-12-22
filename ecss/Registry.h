@@ -528,6 +528,11 @@ namespace ecss {
 		 *          is above every id already stored: any other position shifts existing
 		 *          sectors, which would invalidate the live iterator. Debug builds assert;
 		 *          release builds hang. See the SectorsArray class documentation.
+		 * @warning @p args must not refer to a T already stored here: an id that lands in the
+		 *          middle shifts it, and an overwrite of its own entity destroys it, before it is
+		 *          read. Copy it first: const T value = *stored; addComponent<T>(id, value).
+		 *          Debug builds stop and say so; release builds store the wrong value. An id above
+		 *          every id stored is safe, and so is overwriting another entity's T.
 		 * @note Adding M components with ids that are not ascending costs O(M*N) this way.
 		 *       Use insertBulk() or addComponents() for a batch -- they merge in one pass.
 		 * @thread_safety Internally synchronized; blocks. An id above everything already stored
