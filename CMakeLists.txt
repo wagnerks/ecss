@@ -1,50 +1,32 @@
 cmake_minimum_required(VERSION 3.24)
 project(ecss LANGUAGES CXX)
 
-option(ECSS_BUILD_STATIC "Build ecss as a static library (developer mode)" FALSE)
+option(ECSS_BUILD_STATIC "Compile what is the same for every component type once, into a static library" OFF)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# IPO only matters if we actually compile sources
 if(ECSS_BUILD_STATIC)
-    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
-endif()
-
-if(ECSS_BUILD_STATIC)
-    message(STATUS "ecss: building as STATIC library (developer mode)")
-    # Collect headers to show in the IDE
+    message(STATUS "ecss: building as STATIC library")
     file(GLOB_RECURSE ECSS_HEADERS CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
-        "${CMAKE_CURRENT_SOURCE_DIR}/*.inl"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ecss/*.h"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ecss/*.inl"
     )
-
-    # Ensure at least one TU exists
-    set(ECSS_DUMMY_SRC "${CMAKE_CURRENT_BINARY_DIR}/ecss_dummy.cpp")
-    if (NOT EXISTS "${ECSS_DUMMY_SRC}")
-        file(WRITE "${ECSS_DUMMY_SRC}" "// Auto-generated dummy source to build the ecss static library.\n")
-    endif()
-
-    add_library(ecss STATIC
-        ${ECSS_HEADERS}
-        ${ECSS_DUMMY_SRC}
-    )
-
+    add_library(ecss STATIC "${CMAKE_CURRENT_SOURCE_DIR}/src/ecss.cpp" ${ECSS_HEADERS})
     source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${ECSS_HEADERS})
-    target_include_directories(ecss PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
-    if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_link_libraries(ecss PUBLIC atomic)
-    endif()
+    # Public: the headers leave out what the library has, so the files using it must know.
+    target_compile_definitions(ecss PUBLIC ECSS_COMPILED)
+    set(ECSS_SCOPE PUBLIC)
 else()
     message(STATUS "ecss: building as INTERFACE (header-only) library")
     add_library(ecss INTERFACE)
-    target_include_directories(ecss INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_link_libraries(ecss INTERFACE atomic)
-    endif()
+    set(ECSS_SCOPE INTERFACE)
+endif()
+
+target_include_directories(ecss ${ECSS_SCOPE} ${CMAKE_CURRENT_SOURCE_DIR})
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_link_libraries(ecss ${ECSS_SCOPE} atomic)
 endif()
 
 # The suite is for developing ecss, not for the projects that embed it. Defaulting to

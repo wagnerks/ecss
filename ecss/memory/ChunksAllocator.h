@@ -427,97 +427,19 @@ namespace ecss::Memory {
 		/// @thread_safety Caller must ensure exclusive access. Moves sector bytes, so on top of the write lock the
 		///                array must be quiescent: no pin and no hold. Any reader would be looking at
 		///                the sectors being moved.
-		void moveSectorsDataTrivial(size_t dst, size_t src, size_t n) const {
-			if (!n || dst == src) return;
-
-			// Single-sector fast path. Compaction of a badly interleaved array calls this
-			// once per surviving sector, and the general loop pays for the per-chunk room
-			// arithmetic and a variable-size memmove dispatch to move one sector.
-			if (n == 1) [[unlikely]] {
-				std::memcpy(at(dst), at(src), mSectorSize);
-				return;
-			}
-
-			if (dst < src) {
-				// forward
-				while (n) {
-					const size_t srcRoom = mChunkCapacity - (src & (mChunkCapacity - 1));
-					const size_t dstRoom = mChunkCapacity - (dst & (mChunkCapacity - 1));
-					const size_t run = std::min({ n, srcRoom, dstRoom });
-					std::memmove(at(dst), at(src), run * static_cast<size_t>(mSectorSize));
-					dst += run; src += run; n -= run;
-				}
-			}
-			else {
-				// back
-				size_t srcEnd = src + n;
-				size_t dstEnd = dst + n;
-				while (n) {
-					const size_t srcIn = srcEnd & (mChunkCapacity - 1);
-					const size_t dstIn = dstEnd & (mChunkCapacity - 1);
-					const size_t srcRoom = srcIn ? srcIn : mChunkCapacity;
-					const size_t dstRoom = dstIn ? dstIn : mChunkCapacity;
-					const size_t run = std::min({ n, srcRoom, dstRoom });
-
-					const size_t srcBeg = srcEnd - run;
-					const size_t dstBeg = dstEnd - run;
-					std::memmove(at(dstBeg), at(srcBeg), run * static_cast<size_t>(mSectorSize));
-
-					srcEnd -= run; dstEnd -= run; n -= run;
-				}
-			}
-		}
+		void moveSectorsDataTrivial(size_t dst, size_t src, size_t n) const;
 
 		/// @thread_safety Caller must ensure exclusive access. Mutates the chunk vector, so it needs the owning
 		///                array's write lock. Chunks are retired rather than freed, which is what keeps
 		///                a lock-free reader holding a pointer into one safe.
-		void deallocate(size_t from, size_t to) {
-			from = std::min(mChunks.size(), calcChunkIndex(from) + static_cast<size_t>((from & (mChunkCapacity - 1)) > 0)); // chunkIndex returns chunk in which "from" exists, we need to delete next chunk if it is not the chunk start
-			to = std::min(mChunks.size(), calcChunkIndex(to));
-			if (from < to) {
-				// Route chunk frees through the RetireBin so lock-free readers that have
-				// cached a chunk pointer (e.g. ArraysView iterator resolving a stale
-				// data pointer returned by SparseMap::find) cannot dereference a freed
-				// chunk. Chunks are reclaimed later via tickRetired() once the grace
-				// period expires, or via RetireBin's destructor at teardown.
-				for (auto i = from; i < to; i++) { mBin.retire(mChunks[i]); }
-
-				mChunks.erase(mChunks.begin() + static_cast<int64_t>(from), mChunks.begin() + static_cast<int64_t>(to));
-				mChunks.shrink_to_fit();
-				storeChunks();
-				// Do NOT call mBin.drainAll() here: it would defeat the grace period
-				// for both the chunks we just retired and the old mChunks slot buffer
-				// that erase/shrink_to_fit routed through RetireAllocator. The owning
-				// SectorsArray ticks the bin each frame; on destruction, RetireBin's
-				// dtor drains anything still pending.
-			}
-		}
+		void deallocate(size_t from, size_t to);
 
 		/// @thread_safety Caller must ensure exclusive access. Mutates the chunk vector, so it needs the owning
 		///                array's write lock. Growth only adds chunks and moves no sector, so it does
 		///                not need the array to be quiescent.
 		/// @throws std::bad_alloc if a chunk cannot be had. The chunks allocated before it stay,
 		///         published and counted, and nothing already stored is touched.
-		void allocate(size_t newCapacity) {
-			const auto oldCapacity = capacity();
-			if (newCapacity <= oldCapacity) [[likely]] {
-				return; // hot: every insert calls this, and almost every call is a no-op
-			}
-			const auto need = newCapacity - oldCapacity;
-			const auto count = (need + mChunkCapacity - 1) >> mChunkShift;
-
-			mChunks.reserve(mChunks.size() + count);
-			for (auto i = 0u; i < count; i++) {
-				void* ptr = calloc(mChunkCapacity, mSectorSize);
-				if (!ptr) [[unlikely]] {
-					// reserve() above may have moved the table, so readers need it even so.
-					storeChunks();
-					throw std::bad_alloc();
-				}
-				mChunks.emplace_back(ptr);
-			}
-			storeChunks();
-		}
+		void allocate(size_t newCapacity);
 
 		/// @thread_safety Caller must ensure exclusive access. Reads the live chunk vector, so it is only
 		///                correct under the owning array's lock -- which is exactly why
@@ -710,4 +632,95 @@ namespace ecss::Memory {
 
 		bool mIsSectorTrivial = true;
 	};
+
+	template<uint32_t ChunkCapacity>
+	void ChunksAllocator<ChunkCapacity>::moveSectorsDataTrivial(size_t dst, size_t src, size_t n) const {
+		if (!n || dst == src) return;
+
+		// Single-sector fast path. Compaction of a badly interleaved array calls this
+		// once per surviving sector, and the general loop pays for the per-chunk room
+		// arithmetic and a variable-size memmove dispatch to move one sector.
+		if (n == 1) [[unlikely]] {
+			std::memcpy(at(dst), at(src), mSectorSize);
+			return;
+		}
+
+		if (dst < src) {
+			// forward
+			while (n) {
+				const size_t srcRoom = mChunkCapacity - (src & (mChunkCapacity - 1));
+				const size_t dstRoom = mChunkCapacity - (dst & (mChunkCapacity - 1));
+				const size_t run = std::min({ n, srcRoom, dstRoom });
+				std::memmove(at(dst), at(src), run * static_cast<size_t>(mSectorSize));
+				dst += run; src += run; n -= run;
+			}
+		}
+		else {
+			// back
+			size_t srcEnd = src + n;
+			size_t dstEnd = dst + n;
+			while (n) {
+				const size_t srcIn = srcEnd & (mChunkCapacity - 1);
+				const size_t dstIn = dstEnd & (mChunkCapacity - 1);
+				const size_t srcRoom = srcIn ? srcIn : mChunkCapacity;
+				const size_t dstRoom = dstIn ? dstIn : mChunkCapacity;
+				const size_t run = std::min({ n, srcRoom, dstRoom });
+
+				const size_t srcBeg = srcEnd - run;
+				const size_t dstBeg = dstEnd - run;
+				std::memmove(at(dstBeg), at(srcBeg), run * static_cast<size_t>(mSectorSize));
+
+				srcEnd -= run; dstEnd -= run; n -= run;
+			}
+		}
+	}
+
+	template<uint32_t ChunkCapacity>
+	void ChunksAllocator<ChunkCapacity>::deallocate(size_t from, size_t to) {
+		from = std::min(mChunks.size(), calcChunkIndex(from) + static_cast<size_t>((from & (mChunkCapacity - 1)) > 0)); // chunkIndex returns chunk in which "from" exists, we need to delete next chunk if it is not the chunk start
+		to = std::min(mChunks.size(), calcChunkIndex(to));
+		if (from < to) {
+			// Route chunk frees through the RetireBin so lock-free readers that have
+			// cached a chunk pointer (e.g. ArraysView iterator resolving a stale
+			// data pointer returned by SparseMap::find) cannot dereference a freed
+			// chunk. Chunks are reclaimed later via tickRetired() once the grace
+			// period expires, or via RetireBin's destructor at teardown.
+			for (auto i = from; i < to; i++) { mBin.retire(mChunks[i]); }
+
+			mChunks.erase(mChunks.begin() + static_cast<int64_t>(from), mChunks.begin() + static_cast<int64_t>(to));
+			mChunks.shrink_to_fit();
+			storeChunks();
+			// Do NOT call mBin.drainAll() here: it would defeat the grace period
+			// for both the chunks we just retired and the old mChunks slot buffer
+			// that erase/shrink_to_fit routed through RetireAllocator. The owning
+			// SectorsArray ticks the bin each frame; on destruction, RetireBin's
+			// dtor drains anything still pending.
+		}
+	}
+
+	template<uint32_t ChunkCapacity>
+	void ChunksAllocator<ChunkCapacity>::allocate(size_t newCapacity) {
+		const auto oldCapacity = capacity();
+		if (newCapacity <= oldCapacity) [[likely]] {
+			return; // hot: every insert calls this, and almost every call is a no-op
+		}
+		const auto need = newCapacity - oldCapacity;
+		const auto count = (need + mChunkCapacity - 1) >> mChunkShift;
+
+		mChunks.reserve(mChunks.size() + count);
+		for (auto i = 0u; i < count; i++) {
+			void* ptr = calloc(mChunkCapacity, mSectorSize);
+			if (!ptr) [[unlikely]] {
+				// reserve() above may have moved the table, so readers need it even so.
+				storeChunks();
+				throw std::bad_alloc();
+			}
+			mChunks.emplace_back(ptr);
+		}
+		storeChunks();
+	}
+
+#ifdef ECSS_COMPILED
+	extern template struct ChunksAllocator<8192>;
+#endif
 }

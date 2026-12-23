@@ -1,10 +1,8 @@
 ﻿#pragma once
 
-#include <array>
 #include <atomic>
 #include <cstdio>
 #include <string_view>
-#include <tuple>
 #include <type_traits>
 
 #include <ecss/Fwd.h>
@@ -46,70 +44,34 @@ namespace ecss {
 		template<typename T>
 		inline constexpr bool isLockFreeAtomic = std::atomic<T>::is_always_lock_free;
 
-		/// @brief Empty base for offset calculation when sector has no header.
-		struct EmptyBase {};
-
-		template <typename Base, typename... Types>
-		struct OffsetArray {
-			template<size_t N, size_t A>
-			static consteval size_t align_up() noexcept {
-				if constexpr((N & (N - 1)) == 0) {
-					return (N + A - 1) & ~(A - 1);
-				} else {
-					return (N + (A - 1)) / A * A;
-				}
-			}
-
-			static constexpr size_t count = sizeof...(Types);
-			
-			// For EmptyBase, baseSize is 0; otherwise use aligned sizeof(Base)
-			static constexpr size_t baseSize = std::is_empty_v<Base> ? 0 : align_up<sizeof(Base), alignof(Base)>();
-
-			template <size_t I>
-			static consteval size_t get() {
-				using Tup = std::tuple<Types...>;
-				using Cur = std::tuple_element_t<I, Tup>;
-				if constexpr (I == 0) {
-					if constexpr (std::is_empty_v<Base>) {
-						// No base header, start from 0 aligned to first type
-						return 0;
-					} else {
-						return align_up<baseSize, alignof(Cur)>();
-					}
-				}
-				else {
-					using Prev = std::tuple_element_t<I - 1, Tup>;
-					constexpr size_t prev = get<I - 1>();
-					return align_up<prev + sizeof(Prev), alignof(Cur)>();
-				}
-			}
-
-			template <size_t... Is>
-			static consteval std::array<size_t, count> make(std::index_sequence<Is...>) {
-				return { get<Is>()... };
-			}
-
-			static constexpr uint32_t max_align = []{
-				uint32_t m = std::is_empty_v<Base> ? 1 : alignof(Base);
-				((m = m < alignof(Types) ? alignof(Types) : m), ...);
-				return m;
-			}();
-
-			static constexpr std::array<size_t, count> offsets = make(std::make_index_sequence<count>{});
-			static constexpr size_t totalSize = align_up<offsets.back() + sizeof(std::tuple_element_t<count - 1, std::tuple<Types...>>), max_align>();
-
-			template<class T, std::size_t Off>
-			static consteval void check_one() {
-				static_assert(Off % alignof(T) == 0, "component misaligned");
-			}
-
-			static consteval void static_checks() {
-				[]<std::size_t... Is>(std::index_sequence<Is...>) {
-					(check_one<std::tuple_element_t<Is, std::tuple<Types...>>, offsets[Is]>(), ...);
-				}(std::make_index_sequence<count>{});
-				static_assert(totalSize % max_align == 0, "stride must be multiple of max_align");
-			}
+		/// @brief Where each component of a sector starts, and how far apart two sectors are.
+		template<size_t N>
+		struct SectorOffsets {
+			size_t offsets[N]{};
+			size_t stride = 0;
 		};
+
+		/// @brief Lay components out one after another, each aligned, in the order given.
+		/// Told only the sizes and the alignments: it is the same for all packs of one length,
+		/// where a tuple of the types would be another class to build for each.
+		template<size_t N>
+		consteval SectorOffsets<N> layOut(const size_t (&sizes)[N], const size_t (&alignments)[N]) {
+			const auto alignUp = [](size_t at, size_t alignment) { return (at + alignment - 1) / alignment * alignment; };
+			SectorOffsets<N> sector;
+			size_t end = 0;
+			size_t widest = 1;
+			for (size_t i = 0; i < N; ++i) {
+				sector.offsets[i] = alignUp(end, alignments[i]);
+				end = sector.offsets[i] + sizes[i];
+				widest = widest < alignments[i] ? alignments[i] : widest;
+			}
+			sector.stride = alignUp(end, widest);
+			return sector;
+		}
+
+		/// @brief The layout of a sector holding these components.
+		template<typename... Types>
+		inline constexpr SectorOffsets<sizeof...(Types)> sectorOffsets = layOut<sizeof...(Types)>({ sizeof(Types)... }, { alignof(Types)... });
 
 		template<typename...>
 		constexpr bool areUnique = true;

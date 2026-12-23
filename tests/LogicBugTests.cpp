@@ -15,7 +15,7 @@ struct SmallComp { uint8_t v = 0; };
 struct BigComp { double a = 0, b = 0, c = 0, d = 0; };
 
 // ============================================================================
-// Bug #1: eachGrouped packed -- OffsetArray order mismatch
+// Bug #1: eachGrouped packed -- offsets taken in the wrong order
 //
 // registerArray<A, B>() lays out A then B in memory.
 // view<B, A>().each() must still get correct pointers, not swapped.

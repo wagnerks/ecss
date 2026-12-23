@@ -37,6 +37,12 @@ add_subdirectory(external/ecss)
 target_link_libraries(my_project PRIVATE ecss)
 ```
 
+### Header-only, or compiled once
+Both options above give a header-only library. With `set(ECSS_BUILD_STATIC ON)` before them, the
+code that is the same for every component type is compiled once, into a static library, and each
+file that uses ECSS builds faster. Nothing changes in how the registry is used.
+See [the FAQ](faq.md#q-how-do-i-make-a-project-with-ecss-build-faster).
+
 ---
 
 ## 🛠 Basic Example

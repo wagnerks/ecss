@@ -7,9 +7,9 @@
  * entity owns it, a system interface taking a list of entities to process, a renderer
  * keying a cache. None of them touch a Registry, and none of them should pay for one.
  *
- * Types.h cannot be that header. It carries the sector offset arithmetic, which wants
- * <array> and <tuple>, and the seqlock helpers, which want <atomic> and (on MSVC)
- * <intrin.h>. That came to 55k preprocessed lines for a caller that wanted a uint32_t.
+ * Types.h cannot be that header. It carries the seqlock helpers, which want <atomic> and (on
+ * MSVC) <intrin.h>, and the component names, which want <string_view>: tens of thousands of
+ * preprocessed lines for a caller that wanted a uint32_t.
  *
  * Include this when an id is all that is needed; Types.h pulls it in, so everything that
  * already includes Types.h is unaffected.
@@ -40,6 +40,14 @@
 #  define ECSS_NOINLINE __attribute__((noinline))
 #else
 #  define ECSS_NOINLINE
+#endif
+
+// For a function that is not a template and has its body in an .inl: a program built with
+// ECSS_COMPILED has the one in src/ecss.cpp, a header-only one a copy in each file.
+#ifdef ECSS_COMPILED
+#  define ECSS_INLINE
+#else
+#  define ECSS_INLINE inline
 #endif
 
 // MSVC accepts [[no_unique_address]] but ignores it; only its own spelling saves the bytes.
