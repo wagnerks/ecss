@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1RelationStorage_1_1Slot" kind="struct" language="C++" prot="private">
+    <compoundname>ecss::Relations::RelationStorage::Slot</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Slot_1a7933171da7a86b81282a57d452964018" prot="public" static="no" mutable="no">
+        <type>std::byte</type>
+        <definition>std::byte ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Slot::bytes[sizeof(Edge)]</definition>
+        <argsstring>[sizeof(Edge)]</argsstring>
+        <name>bytes</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Slot::bytes</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="452" column="28" bodyfile="ecss/Relations.h" bodystart="452" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Raw storage, so a slot holds no R until an edge occupies it. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="452" column="1" bodyfile="ecss/Relations.h" bodystart="452" bodyend="452"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Slot_1a7933171da7a86b81282a57d452964018" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Slot</scope><name>bytes</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

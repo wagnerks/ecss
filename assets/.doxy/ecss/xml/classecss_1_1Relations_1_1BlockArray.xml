@@ -1,0 +1,169 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Relations_1_1BlockArray" kind="class" language="C++" prot="public">
+    <compoundname>ecss::Relations::BlockArray</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <templateparamlist>
+      <param>
+        <type>class T</type>
+      </param>
+      <param>
+        <type>uint32_t</type>
+        <declname>BlockShift</declname>
+        <defname>BlockShift</defname>
+        <defval>9</defval>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="private-static-attrib">
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1BlockArray_1acf19cd976bf215b8da549c54c4b85d51" prot="private" static="yes" constexpr="yes" mutable="no">
+        <type>uint32_t</type>
+        <definition>uint32_t ecss::Relations::BlockArray&lt; T, BlockShift &gt;::kBlockMask</definition>
+        <argsstring></argsstring>
+        <name>kBlockMask</name>
+        <qualifiedname>ecss::Relations::BlockArray::kBlockMask</qualifiedname>
+        <initializer>= kBlockSize - 1</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="107" column="27" bodyfile="ecss/Relations.h" bodystart="107" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1BlockArray_1a9a0027f8b62ea92e495326034e0ff81a" prot="private" static="yes" constexpr="yes" mutable="no">
+        <type>uint32_t</type>
+        <definition>uint32_t ecss::Relations::BlockArray&lt; T, BlockShift &gt;::kBlockSize</definition>
+        <argsstring></argsstring>
+        <name>kBlockSize</name>
+        <qualifiedname>ecss::Relations::BlockArray::kBlockSize</qualifiedname>
+        <initializer>= 1u &lt;&lt; BlockShift</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="106" column="27" bodyfile="ecss/Relations.h" bodystart="106" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1BlockArray_1a34f25663944775eba03101987efdf06a" prot="private" static="no" mutable="no">
+        <type>std::vector&lt; std::unique_ptr&lt; T[]&gt; &gt;</type>
+        <definition>std::vector&lt;std::unique_ptr&lt;T[]&gt; &gt; ecss::Relations::BlockArray&lt; T, BlockShift &gt;::mBlocks</definition>
+        <argsstring></argsstring>
+        <name>mBlocks</name>
+        <qualifiedname>ecss::Relations::BlockArray::mBlocks</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="136" column="13" bodyfile="ecss/Relations.h" bodystart="136" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="classecss_1_1Relations_1_1BlockArray_1a7fc888e838d7e0ddf9c9bf8ec18cda64" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void ecss::Relations::BlockArray&lt; T, BlockShift &gt;::clear</definition>
+        <argsstring>() noexcept</argsstring>
+        <name>clear</name>
+        <qualifiedname>ecss::Relations::BlockArray::clear</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="133" column="6" bodyfile="ecss/Relations.h" bodystart="133" bodyend="133"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1BlockArray_1abd4db173feb493cd1c2d91ab93421de4" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>uint32_t</type>
+        <definition>uint32_t ecss::Relations::BlockArray&lt; T, BlockShift &gt;::committedEnd</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>committedEnd</name>
+        <qualifiedname>ecss::Relations::BlockArray::committedEnd</qualifiedname>
+        <briefdescription>
+<para>One past the highest index any committed block can hold. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="129" column="11" bodyfile="ecss/Relations.h" bodystart="129" bodyend="131"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1BlockArray_1a7aa16e8fc8d78a04e212cee2725a8103" prot="public" static="no" nodiscard="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>T &amp;</type>
+        <definition>T &amp; ecss::Relations::BlockArray&lt; T, BlockShift &gt;::ensure</definition>
+        <argsstring>(uint32_t index)</argsstring>
+        <name>ensure</name>
+        <qualifiedname>ecss::Relations::BlockArray::ensure</qualifiedname>
+        <param>
+          <type>uint32_t</type>
+          <declname>index</declname>
+        </param>
+        <briefdescription>
+<para>Reach <computeroutput>index</computeroutput>, committing its block if absent. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="121" column="4" bodyfile="ecss/Relations.h" bodystart="121" bodyend="126"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1BlockArray_1ace5f0c57c019ee5f5936dc290351b318" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>const T *</type>
+        <definition>const T * ecss::Relations::BlockArray&lt; T, BlockShift &gt;::find</definition>
+        <argsstring>(uint32_t index) const noexcept</argsstring>
+        <name>find</name>
+        <qualifiedname>ecss::Relations::BlockArray::find</qualifiedname>
+        <param>
+          <type>uint32_t</type>
+          <declname>index</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="115" column="10" bodyfile="ecss/Relations.h" bodystart="115" bodyend="118"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1BlockArray_1a5cd0862a7b3b6d3b795784390bae1d0e" prot="public" static="no" nodiscard="yes" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>T *</type>
+        <definition>T * ecss::Relations::BlockArray&lt; T, BlockShift &gt;::find</definition>
+        <argsstring>(uint32_t index) noexcept</argsstring>
+        <name>find</name>
+        <qualifiedname>ecss::Relations::BlockArray::find</qualifiedname>
+        <param>
+          <type>uint32_t</type>
+          <declname>index</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="110" column="4" bodyfile="ecss/Relations.h" bodystart="110" bodyend="113"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Growable array of trivially-constructible T indexed by a dense id. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Blocks are allocated once and never moved, so element addresses stay valid. Only blocks for ids actually in use get allocated, so a relation between fifty entities doesn&apos;t cost an array as big as the highest entity id. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="105" column="1" bodyfile="ecss/Relations.h" bodystart="105" bodyend="137"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1a7fc888e838d7e0ddf9c9bf8ec18cda64" prot="public" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>clear</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1abd4db173feb493cd1c2d91ab93421de4" prot="public" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>committedEnd</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1a7aa16e8fc8d78a04e212cee2725a8103" prot="public" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>ensure</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1a5cd0862a7b3b6d3b795784390bae1d0e" prot="public" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>find</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1ace5f0c57c019ee5f5936dc290351b318" prot="public" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>find</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1acf19cd976bf215b8da549c54c4b85d51" prot="private" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>kBlockMask</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1a9a0027f8b62ea92e495326034e0ff81a" prot="private" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>kBlockSize</name></member>
+      <member refid="classecss_1_1Relations_1_1BlockArray_1a34f25663944775eba03101987efdf06a" prot="private" virt="non-virtual"><scope>ecss::Relations::BlockArray</scope><name>mBlocks</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

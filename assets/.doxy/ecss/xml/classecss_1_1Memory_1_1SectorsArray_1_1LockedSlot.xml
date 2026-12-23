@@ -1,0 +1,235 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot" kind="class" language="C++" prot="private">
+    <compoundname>ecss::Memory::SectorsArray::LockedSlot</compoundname>
+    <sectiondef kind="private-type">
+      <memberdef kind="enum" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a001c59f92cd4fd8f3ed2e15fd4965d18" prot="private" static="no" strong="yes">
+        <type>uint8_t</type>
+        <name>Held</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::Held</qualifiedname>
+        <enumvalue id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a001c59f92cd4fd8f3ed2e15fd4965d18ab485167c5b0e59d47009a16f90fe2659" prot="private">
+          <name>Lock</name>
+          <briefdescription>
+<para>An append. </para>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a001c59f92cd4fd8f3ed2e15fd4965d18a7dce122004969d56ae2e0245cb754d35" prot="private">
+          <name>Edit</name>
+          <briefdescription>
+<para>An existing slot, or a middle insert nobody was in the way of. </para>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <enumvalue id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a001c59f92cd4fd8f3ed2e15fd4965d18a4410ec34d9e6c1a68100ca0ce033fb17" prot="private">
+          <name>Array</name>
+          <briefdescription>
+<para>A middle insert that waited: no reader may come, and sectors are moving. </para>
+          </briefdescription>
+          <detaileddescription>
+          </detaileddescription>
+        </enumvalue>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+<para>What is held, each with those before it. By hand and not by an object apiece: most insertions hold the lock alone, and have to ask only once that there is nothing more. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2253" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2253" bodyend="2257"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a2afbdec8dfe678e2830ab4fc5194d96b" prot="private" static="no" mutable="no">
+        <type><ref refid="classecss_1_1Memory_1_1SectorsArray" kindref="compound">SectorsArray</ref> &amp;</type>
+        <definition>SectorsArray&amp; ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::mArray</definition>
+        <argsstring></argsstring>
+        <name>mArray</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::mArray</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2261" column="14" bodyfile="ecss/memory/SectorsArray.h" bodystart="2261" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1aa5af77efa47650717edbf330f697a310" prot="private" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::mDead</definition>
+        <argsstring></argsstring>
+        <name>mDead</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::mDead</qualifiedname>
+        <initializer>= false</initializer>
+        <briefdescription>
+<para>The slot was counted as dead. </para>
+        </briefdescription>
+        <detaileddescription>
+<para><simplesect kind="see"><para>uncountDeadSlot </para>
+</simplesect>
+</para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2263" column="6" bodyfile="ecss/memory/SectorsArray.h" bodystart="2263" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1ac5beaa91a63c378ad382daa2d924c8f3" prot="private" static="no" mutable="no">
+        <type>Held</type>
+        <definition>Held ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::mHeld</definition>
+        <argsstring></argsstring>
+        <name>mHeld</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::mHeld</qualifiedname>
+        <initializer>= Held::Lock</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2264" column="6" bodyfile="ecss/memory/SectorsArray.h" bodystart="2264" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a9a67e68000b2d1157ff68e3a6cbafc67" prot="private" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::mPos</definition>
+        <argsstring></argsstring>
+        <name>mPos</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::mPos</qualifiedname>
+        <initializer>= kNoSlot</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2262" column="8" bodyfile="ecss/memory/SectorsArray.h" bodystart="2262" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a928f75c87c22522e6f8baa51884f7ed0" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::LockedSlot</definition>
+        <argsstring>(const LockedSlot &amp;)=delete</argsstring>
+        <name>LockedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::LockedSlot</qualifiedname>
+        <param>
+          <type>const LockedSlot &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2245" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a8af87b80376962a080aff24c52a5bdd4" prot="public" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::LockedSlot</definition>
+        <argsstring>(SectorsArray &amp;array, SectorId sectorId) noexcept</argsstring>
+        <name>LockedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::LockedSlot</qualifiedname>
+        <param>
+          <type><ref refid="classecss_1_1Memory_1_1SectorsArray" kindref="compound">SectorsArray</ref> &amp;</type>
+          <declname>array</declname>
+        </param>
+        <param>
+          <type>SectorId</type>
+          <declname>sectorId</declname>
+        </param>
+    <requiresclause>(ThreadSafe)    </requiresclause>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2238" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1af683d0f3dfac923110b2ad22d973c7ed" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>LockedSlot &amp;</type>
+        <definition>LockedSlot &amp; ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::operator=</definition>
+        <argsstring>(const LockedSlot &amp;)=delete</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::operator=</qualifiedname>
+        <param>
+          <type>const LockedSlot &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2246" column="12"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a1deac55e532ee0d7b83fd917d13636e3" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>size_t</type>
+        <definition>size_t ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::pos</definition>
+        <argsstring>() const</argsstring>
+        <name>pos</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::pos</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2248" column="8" bodyfile="ecss/memory/SectorsArray.h" bodystart="2248" bodyend="2248"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a8d5d8c6c58af0ce8c5de8e47891d7876" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::~LockedSlot</definition>
+        <argsstring>()</argsstring>
+        <name>~LockedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::~LockedSlot</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2239" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2239" bodyend="2244"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="private-func">
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a1447e79738e7851416f0fa20701ac24e" prot="private" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>void ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::LockedSlot::letGo</definition>
+        <argsstring>() noexcept</argsstring>
+        <name>letGo</name>
+        <qualifiedname>ecss::Memory::SectorsArray::LockedSlot::letGo</qualifiedname>
+    <requiresclause>(ThreadSafe)    </requiresclause>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2259" column="6"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>The array held for one insertion, and the slot a component of any type goes into. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Finding the slot is most of an insertion and is the same for every component type, so it is code of its own, there once. The typed caller builds the component at pos() while this lives; when it goes, the slot is counted as filled and the array is let go.</para>
+<para>Appends and overwrites only need the target sector unpinned. A middle insert also shifts every following sector, so it additionally needs quiescence <ndash/> but that is only discoverable under the lock, hence the two tiers: tryAcquireSlotImpl declines with kNoSlot, the lock is released, and the insert goes the way of every other change that moves sectors. @thread_safety Internally synchronized; blocks. Two tiers, because how much it must wait for is only knowable under the lock. An append or an overwrite of an existing id proceeds immediately; an id landing in the middle needs the array quiescent, and that wait happens after the lock is dropped. </para>
+    </detaileddescription>
+    <location file="ecss/memory/SectorsArray.h" line="2236" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2236" bodyend="2265"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a001c59f92cd4fd8f3ed2e15fd4965d18" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>Held</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a1447e79738e7851416f0fa20701ac24e" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>letGo</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a8af87b80376962a080aff24c52a5bdd4" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>LockedSlot</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a928f75c87c22522e6f8baa51884f7ed0" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>LockedSlot</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a2afbdec8dfe678e2830ab4fc5194d96b" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>mArray</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1aa5af77efa47650717edbf330f697a310" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>mDead</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1ac5beaa91a63c378ad382daa2d924c8f3" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>mHeld</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a9a67e68000b2d1157ff68e3a6cbafc67" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>mPos</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1af683d0f3dfac923110b2ad22d973c7ed" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>operator=</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a1deac55e532ee0d7b83fd917d13636e3" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>pos</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1LockedSlot_1a8d5d8c6c58af0ce8c5de8e47891d7876" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::LockedSlot</scope><name>~LockedSlot</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

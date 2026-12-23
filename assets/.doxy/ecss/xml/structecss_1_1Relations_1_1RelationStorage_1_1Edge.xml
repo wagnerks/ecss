@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1RelationStorage_1_1Edge" kind="struct" language="C++" prot="public">
+    <compoundname>ecss::Relations::RelationStorage::Edge</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1ab5cb53d43338de87beba557e0daf0e87" prot="public" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::nextIn</definition>
+        <argsstring></argsstring>
+        <name>nextIn</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::nextIn</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="181" column="11" bodyfile="ecss/Relations.h" bodystart="181" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1ad0000ef4bff7da3cab056869b94cd866" prot="public" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::nextOut</definition>
+        <argsstring></argsstring>
+        <name>nextOut</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::nextOut</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="179" column="11" bodyfile="ecss/Relations.h" bodystart="179" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a8e8b3320a6dfb41a14a9a0284dc5935a" prot="public" static="no" mutable="no">
+        <type>ECSS_NO_UNIQUE_ADDRESS R</type>
+        <definition>ECSS_NO_UNIQUE_ADDRESS R ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::payload</definition>
+        <argsstring></argsstring>
+        <name>payload</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::payload</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="182" column="26" bodyfile="ecss/Relations.h" bodystart="182" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1afb03e9267cb2ab40b25e8d6c0c920f69" prot="public" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::prevIn</definition>
+        <argsstring></argsstring>
+        <name>prevIn</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::prevIn</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="180" column="11" bodyfile="ecss/Relations.h" bodystart="180" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a2856c504571b434fb04d7f233afe5b89" prot="public" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::prevOut</definition>
+        <argsstring></argsstring>
+        <name>prevOut</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::prevOut</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="178" column="11" bodyfile="ecss/Relations.h" bodystart="178" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1aff5bcbe9785f2690d407c739d1899870" prot="public" static="no" mutable="no">
+        <type>EntityId</type>
+        <definition>EntityId ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::source</definition>
+        <argsstring></argsstring>
+        <name>source</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::source</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="176" column="11" bodyfile="ecss/Relations.h" bodystart="176" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a04c4b7c08288430c8f66365c7d4d8839" prot="public" static="no" mutable="no">
+        <type>EntityId</type>
+        <definition>EntityId ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::Edge::target</definition>
+        <argsstring></argsstring>
+        <name>target</name>
+        <qualifiedname>ecss::Relations::RelationStorage::Edge::target</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="177" column="11" bodyfile="ecss/Relations.h" bodystart="177" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="175" column="1" bodyfile="ecss/Relations.h" bodystart="175" bodyend="183"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1ab5cb53d43338de87beba557e0daf0e87" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>nextIn</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1ad0000ef4bff7da3cab056869b94cd866" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>nextOut</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a8e8b3320a6dfb41a14a9a0284dc5935a" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>payload</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1afb03e9267cb2ab40b25e8d6c0c920f69" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>prevIn</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a2856c504571b434fb04d7f233afe5b89" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>prevOut</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1aff5bcbe9785f2690d407c739d1899870" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>source</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationStorage_1_1Edge_1a04c4b7c08288430c8f66365c7d4d8839" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationStorage::Edge</scope><name>target</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

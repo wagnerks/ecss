@@ -1,0 +1,248 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="Fwd_8h" kind="file" language="C++">
+    <compoundname>Fwd.h</compoundname>
+    <includes local="no">cstdint</includes>
+    <includedby refid="Access_8h" local="no">Access.h</includedby>
+    <includedby refid="AccessTracker_8h" local="no">AccessTracker.h</includedby>
+    <includedby refid="Ranges_8h" local="no">Ranges.h</includedby>
+    <includedby refid="Reflection_8h" local="no">Reflection.h</includedby>
+    <includedby refid="Relations_8h" local="no">Relations.h</includedby>
+    <includedby refid="Types_8h" local="no">Types.h</includedby>
+    <incdepgraph>
+      <node id="1">
+        <label>Fwd.h</label>
+        <link refid="Fwd_8h"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+      </node>
+      <node id="2">
+        <label>cstdint</label>
+      </node>
+    </incdepgraph>
+    <invincdepgraph>
+      <node id="2">
+        <label>Access.h</label>
+        <link refid="Access_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="5">
+        <label>AccessTracker.h</label>
+        <link refid="AccessTracker_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="4">
+        <label>CommandBuffer.h</label>
+        <link refid="CommandBuffer_8h_source"/>
+      </node>
+      <node id="1">
+        <label>Fwd.h</label>
+        <link refid="Fwd_8h"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+        <childnode refid="5" relation="include">
+        </childnode>
+        <childnode refid="6" relation="include">
+        </childnode>
+        <childnode refid="9" relation="include">
+        </childnode>
+        <childnode refid="10" relation="include">
+        </childnode>
+        <childnode refid="11" relation="include">
+        </childnode>
+      </node>
+      <node id="12">
+        <label>IdSet.h</label>
+        <link refid="IdSet_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="6">
+        <label>Ranges.h</label>
+        <link refid="Ranges_8h_source"/>
+        <childnode refid="7" relation="include">
+        </childnode>
+        <childnode refid="3" relation="include">
+        </childnode>
+        <childnode refid="8" relation="include">
+        </childnode>
+      </node>
+      <node id="3">
+        <label>Registry.h</label>
+        <link refid="Registry_8h_source"/>
+        <childnode refid="4" relation="include">
+        </childnode>
+      </node>
+      <node id="10">
+        <label>Relations.h</label>
+        <link refid="Relations_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="11">
+        <label>Types.h</label>
+        <link refid="Types_8h_source"/>
+        <childnode refid="7" relation="include">
+        </childnode>
+        <childnode refid="12" relation="include">
+        </childnode>
+        <childnode refid="13" relation="include">
+        </childnode>
+        <childnode refid="14" relation="include">
+        </childnode>
+      </node>
+      <node id="7">
+        <label>ChunksAllocator.h</label>
+        <link refid="ChunksAllocator_8h_source"/>
+        <childnode refid="8" relation="include">
+        </childnode>
+      </node>
+      <node id="9">
+        <label>Reflection.h</label>
+        <link refid="Reflection_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="15">
+        <label>Sector.h</label>
+        <link refid="Sector_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+        <childnode refid="8" relation="include">
+        </childnode>
+      </node>
+      <node id="14">
+        <label>SectorLayoutMeta.h</label>
+        <link refid="SectorLayoutMeta_8h_source"/>
+        <childnode refid="7" relation="include">
+        </childnode>
+        <childnode refid="15" relation="include">
+        </childnode>
+      </node>
+      <node id="8">
+        <label>SectorsArray.h</label>
+        <link refid="SectorsArray_8h_source"/>
+        <childnode refid="3" relation="include">
+        </childnode>
+      </node>
+      <node id="13">
+        <label>PinCounters.h</label>
+        <link refid="PinCounters_8h_source"/>
+        <childnode refid="8" relation="include">
+        </childnode>
+      </node>
+    </invincdepgraph>
+    <innernamespace refid="namespaceecss">ecss</innernamespace>
+    <sectiondef kind="define">
+      <memberdef kind="define" id="Fwd_8h_1a2233c0fa34c79a695fcf8b4ad8458e6e" prot="public" static="no">
+        <name>ECSS_INLINE</name>
+        <initializer>inline</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Fwd.h" line="50" column="12" bodyfile="ecss/Fwd.h" bodystart="50" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="define" id="Fwd_8h_1a3b9df58a36fda3b046ec60308d0352d3" prot="public" static="no">
+        <name>ECSS_NO_UNIQUE_ADDRESS</name>
+        <initializer>[[no_unique_address]]</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Fwd.h" line="57" column="12" bodyfile="ecss/Fwd.h" bodystart="57" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="define" id="Fwd_8h_1a999ef1855424cf76e4cfd16a3f78c353" prot="public" static="no">
+        <name>ECSS_NOINLINE</name>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Fwd.h" line="42" column="12" bodyfile="ecss/Fwd.h" bodystart="42" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="define" id="Fwd_8h_1ac032d233a8ebfcd82fd49d0824eefb18" prot="public" static="no">
+        <name>FORCE_INLINE</name>
+        <initializer>inline</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Fwd.h" line="31" column="16" bodyfile="ecss/Fwd.h" bodystart="31" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>The id types, and nothing that costs anything to include. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Most headers that name something from ecss name only an id: a component recording which entity owns it, a system interface taking a list of entities to process, a renderer keying a cache. None of them touch a Registry, and none of them should pay for one.</para>
+<para><ref refid="Types_8h_source" kindref="compound">Types.h</ref> cannot be that header. It carries the seqlock helpers, which want &lt;atomic&gt; and (on MSVC) &lt;intrin.h&gt;, and the component names, which want &lt;string_view&gt;: tens of thousands of preprocessed lines for a caller that wanted a uint32_t.</para>
+<para>Include this when an id is all that is needed; <ref refid="Types_8h_source" kindref="compound">Types.h</ref> pulls it in, so everything that already includes <ref refid="Types_8h_source" kindref="compound">Types.h</ref> is unaffected. </para>
+    </detaileddescription>
+    <programlisting>
+<codeline lineno="1"><highlight class="preprocessor">#pragma<sp/>once</highlight><highlight class="preprocessor"></highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="17"><highlight class="normal"></highlight></codeline>
+<codeline lineno="18"><highlight class="normal"></highlight><highlight class="preprocessor">#include<sp/>&lt;cstdint&gt;</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="19"><highlight class="normal"></highlight></codeline>
+<codeline lineno="20"><highlight class="normal"></highlight><highlight class="comment">//<sp/>Definable<sp/>from<sp/>the<sp/>build<sp/>so<sp/>it<sp/>can<sp/>be<sp/>turned<sp/>down<sp/>to<sp/>a<sp/>plain<sp/>inline.<sp/>Forced<sp/>inlining<sp/>is</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="21"><highlight class="normal"></highlight><highlight class="comment">//<sp/>what<sp/>makes<sp/>the<sp/>hot<sp/>paths<sp/>hot,<sp/>but<sp/>it<sp/>also<sp/>means<sp/>a<sp/>caller&apos;s<sp/>function<sp/>grows<sp/>by<sp/>everything</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="22"><highlight class="normal"></highlight><highlight class="comment">//<sp/>it<sp/>touches,<sp/>and<sp/>MSVC&apos;s<sp/>optimiser<sp/>is<sp/>superlinear<sp/>in<sp/>function<sp/>size<sp/>--<sp/>a<sp/>translation<sp/>unit</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="23"><highlight class="normal"></highlight><highlight class="comment">//<sp/>that<sp/>concentrated<sp/>64<sp/>component<sp/>operations<sp/>in<sp/>one<sp/>function<sp/>spent<sp/>9<sp/>of<sp/>its<sp/>11<sp/>seconds<sp/>in</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="24"><highlight class="normal"></highlight><highlight class="comment">//<sp/>the<sp/>back<sp/>end.<sp/>Overriding<sp/>is<sp/>the<sp/>way<sp/>to<sp/>find<sp/>out<sp/>whether<sp/>that<sp/>is<sp/>what<sp/>a<sp/>slow<sp/>TU<sp/>is<sp/>hitting.</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="25"><highlight class="normal"></highlight><highlight class="preprocessor">#ifndef<sp/>FORCE_INLINE</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="26"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>if<sp/>defined(_MSC_VER)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="27"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/><sp/><sp/>define<sp/>FORCE_INLINE<sp/>__forceinline</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="28"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>elif<sp/>defined(__GNUC__)<sp/>||<sp/>defined(__clang__)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="29"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/><sp/><sp/>define<sp/>FORCE_INLINE<sp/>inline<sp/>__attribute__((always_inline))</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="30"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>else</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="31"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/><sp/><sp/>define<sp/>FORCE_INLINE<sp/>inline</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="32"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>endif</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="33"><highlight class="normal"></highlight><highlight class="preprocessor">#endif</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="34"><highlight class="normal"></highlight></codeline>
+<codeline lineno="35"><highlight class="normal"></highlight><highlight class="comment">//<sp/>For<sp/>the<sp/>seldom-taken<sp/>rest<sp/>of<sp/>a<sp/>FORCE_INLINE<sp/>function:<sp/>inlined<sp/>with<sp/>it,<sp/>it<sp/>costs<sp/>the<sp/>common</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="36"><highlight class="normal"></highlight><highlight class="comment">//<sp/>path<sp/>its<sp/>registers.</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="37"><highlight class="normal"></highlight><highlight class="preprocessor">#if<sp/>defined(_MSC_VER)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="38"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_NOINLINE<sp/>__declspec(noinline)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="39"><highlight class="normal"></highlight><highlight class="preprocessor">#elif<sp/>defined(__GNUC__)<sp/>||<sp/>defined(__clang__)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="40"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_NOINLINE<sp/>__attribute__((noinline))</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="41"><highlight class="normal"></highlight><highlight class="preprocessor">#else</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="42"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_NOINLINE</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="43"><highlight class="normal"></highlight><highlight class="preprocessor">#endif</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="44"><highlight class="normal"></highlight></codeline>
+<codeline lineno="45"><highlight class="normal"></highlight><highlight class="comment">//<sp/>For<sp/>a<sp/>function<sp/>that<sp/>is<sp/>not<sp/>a<sp/>template<sp/>and<sp/>has<sp/>its<sp/>body<sp/>in<sp/>an<sp/>.inl:<sp/>a<sp/>program<sp/>built<sp/>with</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="46"><highlight class="normal"></highlight><highlight class="comment">//<sp/>ECSS_COMPILED<sp/>has<sp/>the<sp/>one<sp/>in<sp/>src/ecss.cpp,<sp/>a<sp/>header-only<sp/>one<sp/>a<sp/>copy<sp/>in<sp/>each<sp/>file.</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="47"><highlight class="normal"></highlight><highlight class="preprocessor">#ifdef<sp/>ECSS_COMPILED</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="48"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_INLINE</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="49"><highlight class="normal"></highlight><highlight class="preprocessor">#else</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="50"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_INLINE<sp/>inline</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="51"><highlight class="normal"></highlight><highlight class="preprocessor">#endif</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="52"><highlight class="normal"></highlight></codeline>
+<codeline lineno="53"><highlight class="normal"></highlight><highlight class="comment">//<sp/>MSVC<sp/>accepts<sp/>[[no_unique_address]]<sp/>but<sp/>ignores<sp/>it;<sp/>only<sp/>its<sp/>own<sp/>spelling<sp/>saves<sp/>the<sp/>bytes.</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="54"><highlight class="normal"></highlight><highlight class="preprocessor">#if<sp/>defined(_MSC_VER)</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="55"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_NO_UNIQUE_ADDRESS<sp/>[[msvc::no_unique_address]]</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="56"><highlight class="normal"></highlight><highlight class="preprocessor">#else</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="57"><highlight class="normal"></highlight><highlight class="preprocessor">#<sp/><sp/>define<sp/>ECSS_NO_UNIQUE_ADDRESS<sp/>[[no_unique_address]]</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="58"><highlight class="normal"></highlight><highlight class="preprocessor">#endif</highlight><highlight class="normal"></highlight></codeline>
+<codeline lineno="59"><highlight class="normal"></highlight></codeline>
+<codeline lineno="60"><highlight class="normal"></highlight><highlight class="keyword">namespace<sp/></highlight><highlight class="normal">ecss<sp/>{</highlight></codeline>
+<codeline lineno="61"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">using<sp/></highlight><highlight class="normal">SectorId<sp/>=<sp/>uint32_t;</highlight></codeline>
+<codeline lineno="62"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">using<sp/></highlight><highlight class="normal">EntityId<sp/>=<sp/>SectorId;</highlight></codeline>
+<codeline lineno="63"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">using<sp/></highlight><highlight class="normal">ECSType<sp/>=<sp/>uint16_t;</highlight></codeline>
+<codeline lineno="64"><highlight class="normal"></highlight></codeline>
+<codeline lineno="66"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">constexpr</highlight><highlight class="normal"><sp/>SectorId<sp/>INVALID_ID<sp/>=<sp/></highlight><highlight class="keyword">static_cast&lt;</highlight><highlight class="normal">SectorId</highlight><highlight class="keyword">&gt;</highlight><highlight class="normal">(~SectorId{<sp/>0<sp/>});</highlight></codeline>
+<codeline lineno="67"><highlight class="normal"></highlight></codeline>
+<codeline lineno="69"><highlight class="normal"><sp/><sp/><sp/><sp/></highlight><highlight class="keyword">constexpr</highlight><highlight class="normal"><sp/>uint32_t<sp/>INVALID_IDX<sp/>=<sp/></highlight><highlight class="keyword">static_cast&lt;</highlight><highlight class="normal">uint32_t</highlight><highlight class="keyword">&gt;</highlight><highlight class="normal">(~uint32_t{<sp/>0<sp/>});</highlight></codeline>
+<codeline lineno="70"><highlight class="normal">}</highlight></codeline>
+    </programlisting>
+    <location file="ecss/Fwd.h"/>
+  </compounddef>
+</doxygen>

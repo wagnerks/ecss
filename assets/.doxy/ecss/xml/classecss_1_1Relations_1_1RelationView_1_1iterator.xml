@@ -1,0 +1,136 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Relations_1_1RelationView_1_1iterator" kind="class" language="C++" prot="public">
+    <compoundname>ecss::Relations::RelationView::iterator</compoundname>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1ab95b792b85ec0df620a1ecea80c2bb8d" prot="private" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::mAt</definition>
+        <argsstring></argsstring>
+        <name>mAt</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::mAt</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="519" column="12" bodyfile="ecss/Relations.h" bodystart="519" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a8e82719e7f911bf495a86faad24f9a4c" prot="private" static="no" mutable="no">
+        <type>StorageRef</type>
+        <definition>StorageRef ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::mStorage</definition>
+        <argsstring></argsstring>
+        <name>mStorage</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::mStorage</qualifiedname>
+        <initializer>= nullptr</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="518" column="12" bodyfile="ecss/Relations.h" bodystart="518" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a118cdb44f3c35e9be2c5956b52ec126a" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::iterator</definition>
+        <argsstring>()=default</argsstring>
+        <name>iterator</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::iterator</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="499" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a2b6d15804ce9fca056356a144a849cef" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::iterator</definition>
+        <argsstring>(StorageRef storage, EdgeIndex at) noexcept</argsstring>
+        <name>iterator</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::iterator</qualifiedname>
+        <param>
+          <type>StorageRef</type>
+          <declname>storage</declname>
+        </param>
+        <param>
+          <type>EdgeIndex</type>
+          <declname>at</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="500" column="1" bodyfile="ecss/Relations.h" bodystart="500" bodyend="500"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a136ca3a4b7f0a79315c774c052234916" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>auto</type>
+        <definition>auto ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::operator*</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>operator*</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::operator*</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="502" column="7" bodyfile="ecss/Relations.h" bodystart="502" bodyend="507"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a7b15374f4b0abc7df87f4cc0c97d2d03" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>iterator &amp;</type>
+        <definition>iterator &amp; ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::operator++</definition>
+        <argsstring>() noexcept</argsstring>
+        <name>operator++</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::operator++</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="509" column="10" bodyfile="ecss/Relations.h" bodystart="509" bodyend="513"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1_1iterator_1a8cfe1eb4af5425d4dc4275c1c946d589" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>bool</type>
+        <definition>bool ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::iterator::operator==</definition>
+        <argsstring>(const iterator &amp;other) const noexcept</argsstring>
+        <name>operator==</name>
+        <qualifiedname>ecss::Relations::RelationView::iterator::operator==</qualifiedname>
+        <param>
+          <type>const iterator &amp;</type>
+          <declname>other</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="515" column="7" bodyfile="ecss/Relations.h" bodystart="515" bodyend="515"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="497" column="1" bodyfile="ecss/Relations.h" bodystart="497" bodyend="520"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a118cdb44f3c35e9be2c5956b52ec126a" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>iterator</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a2b6d15804ce9fca056356a144a849cef" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>iterator</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1ab95b792b85ec0df620a1ecea80c2bb8d" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>mAt</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a8e82719e7f911bf495a86faad24f9a4c" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>mStorage</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a136ca3a4b7f0a79315c774c052234916" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>operator*</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a7b15374f4b0abc7df87f4cc0c97d2d03" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>operator++</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1_1iterator_1a8cfe1eb4af5425d4dc4275c1c946d589" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::iterator</scope><name>operator==</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

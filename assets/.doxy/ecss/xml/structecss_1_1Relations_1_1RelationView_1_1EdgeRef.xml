@@ -1,0 +1,80 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1RelationView_1_1EdgeRef" kind="struct" language="C++" prot="public">
+    <compoundname>ecss::Relations::RelationView::EdgeRef</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1aa6544257570d3c2eef83e05426107d20" prot="public" static="no" mutable="no">
+        <type>EdgePtr</type>
+        <definition>EdgePtr ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::EdgeRef::edge</definition>
+        <argsstring></argsstring>
+        <name>edge</name>
+        <qualifiedname>ecss::Relations::RelationView::EdgeRef::edge</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="490" column="9" bodyfile="ecss/Relations.h" bodystart="490" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a4b56274d21951f7e5bd3179b73cf4503" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>Payload &amp;</type>
+        <definition>Payload &amp; ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::EdgeRef::data</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>data</name>
+        <qualifiedname>ecss::Relations::RelationView::EdgeRef::data</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="494" column="10" bodyfile="ecss/Relations.h" bodystart="494" bodyend="494"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a6cdf26ef11401f79ffb53432e11e0e4d" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>EntityId</type>
+        <definition>EntityId ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::EdgeRef::source</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>source</name>
+        <qualifiedname>ecss::Relations::RelationView::EdgeRef::source</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="492" column="11" bodyfile="ecss/Relations.h" bodystart="492" bodyend="492"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a1f797b8553092fa3c0e0279746d3a36e" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>EntityId</type>
+        <definition>EntityId ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::EdgeRef::target</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>target</name>
+        <qualifiedname>ecss::Relations::RelationView::EdgeRef::target</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="493" column="11" bodyfile="ecss/Relations.h" bodystart="493" bodyend="493"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>What a payload-carrying view yields: both endpoints plus the edge&apos;s data. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Constness comes from the pointer: a const <ref refid="classecss_1_1Registry" kindref="compound">Registry</ref> gives const R&amp;, a non-const one gives R&amp;, and no cast is needed. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="489" column="1" bodyfile="ecss/Relations.h" bodystart="489" bodyend="495"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a4b56274d21951f7e5bd3179b73cf4503" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::EdgeRef</scope><name>data</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1aa6544257570d3c2eef83e05426107d20" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::EdgeRef</scope><name>edge</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a6cdf26ef11401f79ffb53432e11e0e4d" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::EdgeRef</scope><name>source</name></member>
+      <member refid="structecss_1_1Relations_1_1RelationView_1_1EdgeRef_1a1f797b8553092fa3c0e0279746d3a36e" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView::EdgeRef</scope><name>target</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -1,0 +1,224 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Relations_1_1RelationView" kind="class" language="C++" prot="public">
+    <compoundname>ecss::Relations::RelationView</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <innerclass refid="structecss_1_1Relations_1_1RelationView_1_1EdgeRef" prot="public">ecss::Relations::RelationView::EdgeRef</innerclass>
+    <innerclass refid="classecss_1_1Relations_1_1RelationView_1_1iterator" prot="public">ecss::Relations::RelationView::iterator</innerclass>
+    <templateparamlist>
+      <param>
+        <type>class Storage</type>
+      </param>
+      <param>
+        <type>bool</type>
+        <declname>Outgoing</declname>
+        <defname>Outgoing</defname>
+      </param>
+      <param>
+        <type>bool</type>
+        <declname>WithPayload</declname>
+        <defname>WithPayload</defname>
+      </param>
+      <param>
+        <type>class Payload</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="private-type">
+      <memberdef kind="typedef" id="classecss_1_1Relations_1_1RelationView_1a8de00ac59a2b84cd38ba083d7af1bae9" prot="private" static="no">
+        <type>typename Storage::Edge</type>
+        <definition>using ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::Edge =  typename Storage::Edge</definition>
+        <argsstring></argsstring>
+        <name>Edge</name>
+        <qualifiedname>ecss::Relations::RelationView::Edge</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="476" column="1" bodyfile="ecss/Relations.h" bodystart="476" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="typedef" id="classecss_1_1Relations_1_1RelationView_1a43a965414db89928ab566f9fda3c91c0" prot="private" static="no">
+        <type>std::conditional_t&lt; std::is_const_v&lt; Payload &gt;, const Storage *, Storage * &gt;</type>
+        <definition>using ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::StorageRef =  std::conditional_t&lt;std::is_const_v&lt;Payload&gt;, const Storage*, Storage*&gt;</definition>
+        <argsstring></argsstring>
+        <name>StorageRef</name>
+        <qualifiedname>ecss::Relations::RelationView::StorageRef</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="475" column="1" bodyfile="ecss/Relations.h" bodystart="475" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-type">
+      <memberdef kind="typedef" id="classecss_1_1Relations_1_1RelationView_1ac8a053b80dd6fbeeea832252a36760a9" prot="public" static="no">
+        <type>std::conditional_t&lt; std::is_const_v&lt; Payload &gt;, const Edge *, Edge * &gt;</type>
+        <definition>using ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::EdgePtr =  std::conditional_t&lt;std::is_const_v&lt;Payload&gt;, const Edge*, Edge*&gt;</definition>
+        <argsstring></argsstring>
+        <name>EdgePtr</name>
+        <qualifiedname>ecss::Relations::RelationView::EdgePtr</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="483" column="1" bodyfile="ecss/Relations.h" bodystart="483" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationView_1a88b9b14ddf1132500a1d77fc3f9fe25a" prot="private" static="no" mutable="no">
+        <type>ECSS_NO_UNIQUE_ADDRESS SharedGuard&lt; Storage::kThreadSafe &gt;</type>
+        <definition>ECSS_NO_UNIQUE_ADDRESS SharedGuard&lt;Storage::kThreadSafe&gt; ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::mGuard</definition>
+        <argsstring></argsstring>
+        <name>mGuard</name>
+        <qualifiedname>ecss::Relations::RelationView::mGuard</qualifiedname>
+        <initializer>{}</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="529" column="36" bodyfile="ecss/Relations.h" bodystart="529" bodyend="529"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationView_1a22e48afc5df74258b5b6c0df644f9473" prot="private" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::mHead</definition>
+        <argsstring></argsstring>
+        <name>mHead</name>
+        <qualifiedname>ecss::Relations::RelationView::mHead</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="528" column="12" bodyfile="ecss/Relations.h" bodystart="528" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationView_1a39278df4733751245c1cb04a18a3b43e" prot="private" static="no" mutable="no">
+        <type>StorageRef</type>
+        <definition>StorageRef ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::mStorage</definition>
+        <argsstring></argsstring>
+        <name>mStorage</name>
+        <qualifiedname>ecss::Relations::RelationView::mStorage</qualifiedname>
+        <initializer>= nullptr</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="527" column="12" bodyfile="ecss/Relations.h" bodystart="527" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1abd968fe5eea8a04f53270e84426b64d8" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>iterator</type>
+        <definition>iterator ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::begin</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>begin</name>
+        <qualifiedname>ecss::Relations::RelationView::begin</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="522" column="11" bodyfile="ecss/Relations.h" bodystart="522" bodyend="522"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1aa2f727c57ed34319820cfbc1a1068b12" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>bool</type>
+        <definition>bool ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::empty</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>empty</name>
+        <qualifiedname>ecss::Relations::RelationView::empty</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="524" column="7" bodyfile="ecss/Relations.h" bodystart="524" bodyend="524"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1afe0e8573390e51be335e94f8f5a5730d" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>iterator</type>
+        <definition>iterator ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::end</definition>
+        <argsstring>() const noexcept</argsstring>
+        <name>end</name>
+        <qualifiedname>ecss::Relations::RelationView::end</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="523" column="11" bodyfile="ecss/Relations.h" bodystart="523" bodyend="523"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1ad74926f38ca2039d3a0ec64a03ee1e79" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::RelationView</definition>
+        <argsstring>()=default</argsstring>
+        <name>RelationView</name>
+        <qualifiedname>ecss::Relations::RelationView::RelationView</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="479" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationView_1af6e99a73ec6d63a9db2ef20d54af4759" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Relations::RelationView&lt; Storage, Outgoing, WithPayload, Payload &gt;::RelationView</definition>
+        <argsstring>(StorageRef storage, EdgeIndex head, SharedGuard&lt; Storage::kThreadSafe &gt; guard) noexcept</argsstring>
+        <name>RelationView</name>
+        <qualifiedname>ecss::Relations::RelationView::RelationView</qualifiedname>
+        <param>
+          <type>StorageRef</type>
+          <declname>storage</declname>
+        </param>
+        <param>
+          <type>EdgeIndex</type>
+          <declname>head</declname>
+        </param>
+        <param>
+          <type>SharedGuard&lt; Storage::kThreadSafe &gt;</type>
+          <declname>guard</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="480" column="1" bodyfile="ecss/Relations.h" bodystart="480" bodyend="481"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Iterable range over one adjacency list, holding the storage&apos;s shared guard. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>The lock lives as long as the view. While it is held no edge can be removed and no slot reused, so the indices the view walks stay valid. Changing the same relation while holding a view deadlocks. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="474" column="1" bodyfile="ecss/Relations.h" bodystart="474" bodyend="530"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Relations_1_1RelationView_1abd968fe5eea8a04f53270e84426b64d8" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>begin</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1a8de00ac59a2b84cd38ba083d7af1bae9" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>Edge</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1ac8a053b80dd6fbeeea832252a36760a9" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>EdgePtr</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1aa2f727c57ed34319820cfbc1a1068b12" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>empty</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1afe0e8573390e51be335e94f8f5a5730d" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>end</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1a88b9b14ddf1132500a1d77fc3f9fe25a" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>mGuard</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1a22e48afc5df74258b5b6c0df644f9473" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>mHead</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1a39278df4733751245c1cb04a18a3b43e" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>mStorage</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1ad74926f38ca2039d3a0ec64a03ee1e79" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>RelationView</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1af6e99a73ec6d63a9db2ef20d54af4759" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>RelationView</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationView_1a43a965414db89928ab566f9fda3c91c0" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationView</scope><name>StorageRef</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

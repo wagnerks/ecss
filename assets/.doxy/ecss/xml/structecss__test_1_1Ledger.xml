@@ -1,0 +1,174 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss__test_1_1Ledger" kind="struct" language="C++" prot="public">
+    <compoundname>ecss_test::Ledger</compoundname>
+    <includes refid="LifetimeProbe_8h" local="no">LifetimeProbe.h</includes>
+    <templateparamlist>
+      <param>
+        <type>class Tag</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-static-attrib">
+      <memberdef kind="variable" id="structecss__test_1_1Ledger_1a1f83906eab8904e1d8bd865395ead09a" prot="public" static="yes" mutable="no">
+        <type>std::set&lt; const void * &gt;</type>
+        <definition>std::set&lt;const void*&gt; ecss_test::Ledger&lt; Tag &gt;::alive</definition>
+        <argsstring></argsstring>
+        <name>alive</name>
+        <qualifiedname>ecss_test::Ledger::alive</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="61" column="24" bodyfile="tests/LifetimeProbe.h" bodystart="61" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss__test_1_1Ledger_1a46142b668a57de5176a934692bbf8d0c" prot="public" static="yes" mutable="no">
+        <type>int</type>
+        <definition>int ecss_test::Ledger&lt; Tag &gt;::copiesBeforeThrow</definition>
+        <argsstring></argsstring>
+        <name>copiesBeforeThrow</name>
+        <qualifiedname>ecss_test::Ledger::copiesBeforeThrow</qualifiedname>
+        <initializer>= -1</initializer>
+        <briefdescription>
+<para>Copies left before a copy throws; negative means never. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="64" column="19" bodyfile="tests/LifetimeProbe.h" bodystart="64" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss__test_1_1Ledger_1ac395a90443477e5d9ea6d9365789ffef" prot="public" static="yes" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss_test::Ledger&lt; Tag &gt;::errors</definition>
+        <argsstring></argsstring>
+        <name>errors</name>
+        <qualifiedname>ecss_test::Ledger::errors</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="62" column="22" bodyfile="tests/LifetimeProbe.h" bodystart="62" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss__test_1_1Ledger_1a49444afbc6346402e7a2e999ddf55d33" prot="public" static="yes" mutable="no">
+        <type>std::mutex</type>
+        <definition>std::mutex ecss_test::Ledger&lt; Tag &gt;::mutex</definition>
+        <argsstring></argsstring>
+        <name>mutex</name>
+        <qualifiedname>ecss_test::Ledger::mutex</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="60" column="26" bodyfile="tests/LifetimeProbe.h" bodystart="60" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-static-func">
+      <memberdef kind="function" id="structecss__test_1_1Ledger_1a12895fa638d56875434984131b581694" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>static void ecss_test::Ledger&lt; Tag &gt;::born</definition>
+        <argsstring>(const void *p)</argsstring>
+        <name>born</name>
+        <qualifiedname>ecss_test::Ledger::born</qualifiedname>
+        <param>
+          <type>const void *</type>
+          <declname>p</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="37" column="13" bodyfile="tests/LifetimeProbe.h" bodystart="37" bodyend="40"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Ledger_1a6fecfe653171776e4854c00109085ac5" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>size_t</type>
+        <definition>static size_t ecss_test::Ledger&lt; Tag &gt;::count</definition>
+        <argsstring>()</argsstring>
+        <name>count</name>
+        <qualifiedname>ecss_test::Ledger::count</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="55" column="15" bodyfile="tests/LifetimeProbe.h" bodystart="55" bodyend="58"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Ledger_1a9794735d49e90d38891af80cd84fc399" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>static void ecss_test::Ledger&lt; Tag &gt;::died</definition>
+        <argsstring>(const void *p)</argsstring>
+        <name>died</name>
+        <qualifiedname>ecss_test::Ledger::died</qualifiedname>
+        <param>
+          <type>const void *</type>
+          <declname>p</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="41" column="13" bodyfile="tests/LifetimeProbe.h" bodystart="41" bodyend="44"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Ledger_1ad61c50e32523d08c86edc055b91e23b6" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>bool</type>
+        <definition>static bool ecss_test::Ledger&lt; Tag &gt;::isAlive</definition>
+        <argsstring>(const void *p)</argsstring>
+        <name>isAlive</name>
+        <qualifiedname>ecss_test::Ledger::isAlive</qualifiedname>
+        <param>
+          <type>const void *</type>
+          <declname>p</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="51" column="13" bodyfile="tests/LifetimeProbe.h" bodystart="51" bodyend="54"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Ledger_1ac32b06c337849caf7d433328e1ef7711" prot="public" static="yes" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type>void</type>
+        <definition>static void ecss_test::Ledger&lt; Tag &gt;::reset</definition>
+        <argsstring>()</argsstring>
+        <name>reset</name>
+        <qualifiedname>ecss_test::Ledger::reset</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="45" column="13" bodyfile="tests/LifetimeProbe.h" bodystart="45" bodyend="50"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+<para>Every object of a probed type that is alive right now, by address. A destructor run on bytes nobody constructed, or a constructor run over a live object, is counted as an error <ndash/> in any build, with or without a sanitizer. </para>
+    </detaileddescription>
+    <location file="tests/LifetimeProbe.h" line="36" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="36" bodyend="65"/>
+    <listofallmembers>
+      <member refid="structecss__test_1_1Ledger_1a1f83906eab8904e1d8bd865395ead09a" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>alive</name></member>
+      <member refid="structecss__test_1_1Ledger_1a12895fa638d56875434984131b581694" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>born</name></member>
+      <member refid="structecss__test_1_1Ledger_1a46142b668a57de5176a934692bbf8d0c" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>copiesBeforeThrow</name></member>
+      <member refid="structecss__test_1_1Ledger_1a6fecfe653171776e4854c00109085ac5" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>count</name></member>
+      <member refid="structecss__test_1_1Ledger_1a9794735d49e90d38891af80cd84fc399" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>died</name></member>
+      <member refid="structecss__test_1_1Ledger_1ac395a90443477e5d9ea6d9365789ffef" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>errors</name></member>
+      <member refid="structecss__test_1_1Ledger_1ad61c50e32523d08c86edc055b91e23b6" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>isAlive</name></member>
+      <member refid="structecss__test_1_1Ledger_1a49444afbc6346402e7a2e999ddf55d33" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>mutex</name></member>
+      <member refid="structecss__test_1_1Ledger_1ac32b06c337849caf7d433328e1ef7711" prot="public" virt="non-virtual"><scope>ecss_test::Ledger</scope><name>reset</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

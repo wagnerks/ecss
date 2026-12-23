@@ -1,0 +1,137 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot" kind="class" language="C++" prot="private">
+    <compoundname>ecss::Memory::SectorsArray::OwnedSlot</compoundname>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1aa73af9aff11a58458f2ddf3b084c5bff" prot="private" static="no" mutable="no">
+        <type><ref refid="classecss_1_1Memory_1_1SectorsArray" kindref="compound">SectorsArray</ref> &amp;</type>
+        <definition>SectorsArray&amp; ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::mArray</definition>
+        <argsstring></argsstring>
+        <name>mArray</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::mArray</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2285" column="14" bodyfile="ecss/memory/SectorsArray.h" bodystart="2285" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a7f930857b84db2fa54233dd167e83f92" prot="private" static="no" mutable="no">
+        <type>AcquiredSlot</type>
+        <definition>AcquiredSlot ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::mSlot</definition>
+        <argsstring></argsstring>
+        <name>mSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::mSlot</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2286" column="14" bodyfile="ecss/memory/SectorsArray.h" bodystart="2286" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a2a697004bc4f1b270a28b9c2a2fdb0c1" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>OwnedSlot &amp;</type>
+        <definition>OwnedSlot &amp; ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::operator=</definition>
+        <argsstring>(const OwnedSlot &amp;)=delete</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::operator=</qualifiedname>
+        <param>
+          <type>const OwnedSlot &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2280" column="11"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1addbe8dd4e2a5c3630e2d25c9f0e10311" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::OwnedSlot</definition>
+        <argsstring>(const OwnedSlot &amp;)=delete</argsstring>
+        <name>OwnedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::OwnedSlot</qualifiedname>
+        <param>
+          <type>const OwnedSlot &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2279" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1ab8a39e6d837e824b45d8cd099090f740" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::OwnedSlot</definition>
+        <argsstring>(SectorsArray &amp;array, SectorId sectorId)</argsstring>
+        <name>OwnedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::OwnedSlot</qualifiedname>
+        <param>
+          <type><ref refid="classecss_1_1Memory_1_1SectorsArray" kindref="compound">SectorsArray</ref> &amp;</type>
+          <declname>array</declname>
+        </param>
+        <param>
+          <type>SectorId</type>
+          <declname>sectorId</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2272" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2272" bodyend="2277"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a19887ada25f2e1528952c5768c3b579e" prot="public" static="no" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>size_t</type>
+        <definition>size_t ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::pos</definition>
+        <argsstring>() const</argsstring>
+        <name>pos</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::pos</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2282" column="8" bodyfile="ecss/memory/SectorsArray.h" bodystart="2282" bodyend="2282"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a4ff7a9361d4f99a54e098fd8ab7f16f5" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::OwnedSlot::~OwnedSlot</definition>
+        <argsstring>()</argsstring>
+        <name>~OwnedSlot</name>
+        <qualifiedname>ecss::Memory::SectorsArray::OwnedSlot::~OwnedSlot</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2278" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2278" bodyend="2278"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>The same for callers that already own the quiescence precondition: the single-threaded build, and TS=false under a lock of the caller&apos;s. @thread_safety Caller must ensure exclusive access. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/memory/SectorsArray.h" line="2270" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2270" bodyend="2287"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1aa73af9aff11a58458f2ddf3b084c5bff" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>mArray</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a7f930857b84db2fa54233dd167e83f92" prot="private" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>mSlot</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a2a697004bc4f1b270a28b9c2a2fdb0c1" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>operator=</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1ab8a39e6d837e824b45d8cd099090f740" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>OwnedSlot</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1addbe8dd4e2a5c3630e2d25c9f0e10311" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>OwnedSlot</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a19887ada25f2e1528952c5768c3b579e" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>pos</name></member>
+      <member refid="classecss_1_1Memory_1_1SectorsArray_1_1OwnedSlot_1a4ff7a9361d4f99a54e098fd8ab7f16f5" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::OwnedSlot</scope><name>~OwnedSlot</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

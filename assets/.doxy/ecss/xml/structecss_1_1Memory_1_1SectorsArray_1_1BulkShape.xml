@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape" kind="struct" language="C++" prot="private">
+    <compoundname>ecss::Memory::SectorsArray::BulkShape</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a0493437e60ed354c4a1c676f348a6681" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::BulkShape::ascending</definition>
+        <argsstring></argsstring>
+        <name>ascending</name>
+        <qualifiedname>ecss::Memory::SectorsArray::BulkShape::ascending</qualifiedname>
+        <initializer>= true</initializer>
+        <briefdescription>
+<para>Strictly. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2421" column="10" bodyfile="ecss/memory/SectorsArray.h" bodystart="2421" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a353e2985b44ca9f333b4b89448e02138" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::BulkShape::count</definition>
+        <argsstring></argsstring>
+        <name>count</name>
+        <qualifiedname>ecss::Memory::SectorsArray::BulkShape::count</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2418" column="10" bodyfile="ecss/memory/SectorsArray.h" bodystart="2418" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1ad753f95da4f2067b8754c5e6ee6bf210" prot="public" static="no" mutable="no">
+        <type>SectorId</type>
+        <definition>SectorId ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::BulkShape::maxId</definition>
+        <argsstring></argsstring>
+        <name>maxId</name>
+        <qualifiedname>ecss::Memory::SectorsArray::BulkShape::maxId</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2420" column="10" bodyfile="ecss/memory/SectorsArray.h" bodystart="2420" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a10b3e9f304f711850b5295b1b740d32b" prot="public" static="no" mutable="no">
+        <type>SectorId</type>
+        <definition>SectorId ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::BulkShape::minId</definition>
+        <argsstring></argsstring>
+        <name>minId</name>
+        <qualifiedname>ecss::Memory::SectorsArray::BulkShape::minId</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+<para>The first id; the lowest one if ascending. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2419" column="10" bodyfile="ecss/memory/SectorsArray.h" bodystart="2419" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>What one pass over a batch tells: its size and whether the cheap path can apply. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/memory/SectorsArray.h" line="2417" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2417" bodyend="2422"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a0493437e60ed354c4a1c676f348a6681" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::BulkShape</scope><name>ascending</name></member>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a353e2985b44ca9f333b4b89448e02138" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::BulkShape</scope><name>count</name></member>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1ad753f95da4f2067b8754c5e6ee6bf210" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::BulkShape</scope><name>maxId</name></member>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1BulkShape_1a10b3e9f304f711850b5295b1b740d32b" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::BulkShape</scope><name>minId</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

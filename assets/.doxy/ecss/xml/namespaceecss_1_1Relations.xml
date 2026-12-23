@@ -1,0 +1,113 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="namespaceecss_1_1Relations" kind="namespace" language="C++">
+    <compoundname>ecss::Relations</compoundname>
+    <innerclass refid="structecss_1_1Relations_1_1Adjacency" prot="public">ecss::Relations::Adjacency</innerclass>
+    <innerclass refid="classecss_1_1Relations_1_1BlockArray" prot="public">ecss::Relations::BlockArray</innerclass>
+    <innerclass refid="structecss_1_1Relations_1_1IRelationStorage" prot="public">ecss::Relations::IRelationStorage</innerclass>
+    <innerclass refid="classecss_1_1Relations_1_1RelationStorage" prot="public">ecss::Relations::RelationStorage</innerclass>
+    <innerclass refid="classecss_1_1Relations_1_1RelationTypeIdGenerator" prot="public">ecss::Relations::RelationTypeIdGenerator</innerclass>
+    <innerclass refid="classecss_1_1Relations_1_1RelationView" prot="public">ecss::Relations::RelationView</innerclass>
+    <innerclass refid="structecss_1_1Relations_1_1StructuralMutex" prot="public">ecss::Relations::StructuralMutex</innerclass>
+    <innerclass refid="structecss_1_1Relations_1_1StructuralMutex_3_01false_01_4" prot="public">ecss::Relations::StructuralMutex&lt; false &gt;</innerclass>
+    <sectiondef kind="enum">
+      <memberdef kind="enum" id="Relations_8h_1a9b037b5ca5d8bf01fdba92c00f9cb518" prot="public" static="no" strong="yes">
+        <type>uint32_t</type>
+        <name>EdgeIndex</name>
+        <qualifiedname>ecss::Relations::EdgeIndex</qualifiedname>
+        <briefdescription>
+<para>Index into a relation storage&apos;s edge pool. </para>
+        </briefdescription>
+        <detaileddescription>
+<para>A separate type, not a bare uint32_t. An Edge holds two EntityId and four EdgeIndex of the same width, and mixing them up would compile without a word. </para>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="51" column="1" bodyfile="ecss/Relations.h" bodystart="51" bodyend="51"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="typedef">
+      <memberdef kind="typedef" id="Relations_8h_1a81ae0e98cb695e34ae5c83eee9d07cd4" prot="public" static="no">
+        <templateparamlist>
+          <param>
+            <type>bool</type>
+            <declname>ThreadSafe</declname>
+            <defname>ThreadSafe</defname>
+          </param>
+        </templateparamlist>
+        <type>decltype(std::declval&lt; const <ref refid="structecss_1_1Relations_1_1StructuralMutex" kindref="compound">StructuralMutex</ref>&lt; ThreadSafe &gt; &amp; &gt;().shared())</type>
+        <definition>using ecss::Relations::SharedGuard =  decltype(std::declval&lt;const StructuralMutex&lt;ThreadSafe&gt;&amp;&gt;().shared())</definition>
+        <argsstring></argsstring>
+        <name>SharedGuard</name>
+        <qualifiedname>ecss::Relations::SharedGuard</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="97" column="1" bodyfile="ecss/Relations.h" bodystart="97" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="var">
+      <memberdef kind="variable" id="Relations_8h_1ad7e37c7273e108f1b4c6d3da657cb091" prot="public" static="no" constexpr="yes" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::kNoEdge</definition>
+        <argsstring></argsstring>
+        <name>kNoEdge</name>
+        <qualifiedname>ecss::Relations::kNoEdge</qualifiedname>
+        <initializer>= static_cast&lt;EdgeIndex&gt;(~uint32_t{ 0 })</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="53" column="28" bodyfile="ecss/Relations.h" bodystart="53" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="func">
+      <memberdef kind="function" id="Relations_8h_1adb7f79d9d63c6e31da6684de432ab4d0" prot="public" static="no" nodiscard="yes" constexpr="yes" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type>FORCE_INLINE constexpr EdgeIndex</type>
+        <definition>FORCE_INLINE constexpr EdgeIndex ecss::Relations::edgeIndex</definition>
+        <argsstring>(uint32_t v) noexcept</argsstring>
+        <name>edgeIndex</name>
+        <qualifiedname>ecss::Relations::edgeIndex</qualifiedname>
+        <param>
+          <type>uint32_t</type>
+          <declname>v</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="56" column="35" bodyfile="ecss/Relations.h" bodystart="56" bodyend="56"/>
+      </memberdef>
+      <memberdef kind="function" id="Relations_8h_1a4d2cf6671b37276bd81ca6f7f80b6947" prot="public" static="no" nodiscard="yes" constexpr="yes" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type>FORCE_INLINE constexpr uint32_t</type>
+        <definition>FORCE_INLINE constexpr uint32_t ecss::Relations::raw</definition>
+        <argsstring>(EdgeIndex e) noexcept</argsstring>
+        <name>raw</name>
+        <qualifiedname>ecss::Relations::raw</qualifiedname>
+        <param>
+          <type>EdgeIndex</type>
+          <declname>e</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="55" column="34" bodyfile="ecss/Relations.h" bodystart="55" bodyend="55"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="45" column="1"/>
+  </compounddef>
+</doxygen>

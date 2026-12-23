@@ -1,0 +1,164 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss__test_1_1MoveOnly" kind="struct" language="C++" prot="public">
+    <compoundname>ecss_test::MoveOnly</compoundname>
+    <includes refid="LifetimeProbe_8h" local="no">LifetimeProbe.h</includes>
+    <templateparamlist>
+      <param>
+        <type>class Tag</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-type">
+      <memberdef kind="typedef" id="structecss__test_1_1MoveOnly_1aad014210bdc2437edd563b4726e8e5db" prot="public" static="no">
+        <type><ref refid="structecss__test_1_1Ledger" kindref="compound">Ledger</ref>&lt; Tag &gt;</type>
+        <definition>using ecss_test::MoveOnly&lt; Tag &gt;::Log =  Ledger&lt;Tag&gt;</definition>
+        <argsstring></argsstring>
+        <name>Log</name>
+        <qualifiedname>ecss_test::MoveOnly::Log</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="89" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="89" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss__test_1_1MoveOnly_1a7d739537bb6ab5066b072e4187f7ed70" prot="public" static="no" mutable="no">
+        <type>int</type>
+        <definition>int ecss_test::MoveOnly&lt; Tag &gt;::value</definition>
+        <argsstring></argsstring>
+        <name>value</name>
+        <qualifiedname>ecss_test::MoveOnly::value</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="98" column="5" bodyfile="tests/LifetimeProbe.h" bodystart="98" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1aba4519e3371a8c15241a652514ff5f1d" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::MoveOnly&lt; Tag &gt;::MoveOnly</definition>
+        <argsstring>(const MoveOnly &amp;)=delete</argsstring>
+        <name>MoveOnly</name>
+        <qualifiedname>ecss_test::MoveOnly::MoveOnly</qualifiedname>
+        <param>
+          <type>const <ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="94" column="1"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1a0b2b5ba06c0a1e68be0548ef4b45f03c" prot="public" static="no" const="no" explicit="yes" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::MoveOnly&lt; Tag &gt;::MoveOnly</definition>
+        <argsstring>(int v=0)</argsstring>
+        <name>MoveOnly</name>
+        <qualifiedname>ecss_test::MoveOnly::MoveOnly</qualifiedname>
+        <param>
+          <type>int</type>
+          <declname>v</declname>
+          <defval>0</defval>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="91" column="10" bodyfile="tests/LifetimeProbe.h" bodystart="91" bodyend="91"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1a019e0ec28074d60da52be46de69aba21" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::MoveOnly&lt; Tag &gt;::MoveOnly</definition>
+        <argsstring>(MoveOnly &amp;&amp;o) noexcept</argsstring>
+        <name>MoveOnly</name>
+        <qualifiedname>ecss_test::MoveOnly::MoveOnly</qualifiedname>
+        <param>
+          <type><ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;&amp;</type>
+          <declname>o</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="92" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="92" bodyend="92"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1af4e3b82a054da2d70fec687ec5082229" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type><ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;</type>
+        <definition>MoveOnly &amp; ecss_test::MoveOnly&lt; Tag &gt;::operator=</definition>
+        <argsstring>(const MoveOnly &amp;)=delete</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss_test::MoveOnly::operator=</qualifiedname>
+        <param>
+          <type>const <ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="95" column="10"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1a6cbbab394400bc4c98765f62fb88deb8" prot="public" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type><ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;</type>
+        <definition>MoveOnly &amp; ecss_test::MoveOnly&lt; Tag &gt;::operator=</definition>
+        <argsstring>(MoveOnly &amp;&amp;) noexcept=default</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss_test::MoveOnly::operator=</qualifiedname>
+        <param>
+          <type><ref refid="structecss__test_1_1MoveOnly" kindref="compound">MoveOnly</ref> &amp;&amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="93" column="10"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1MoveOnly_1a820b1fd1967241eaf22459d42eaecb55" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::MoveOnly&lt; Tag &gt;::~MoveOnly</definition>
+        <argsstring>()</argsstring>
+        <name>~MoveOnly</name>
+        <qualifiedname>ecss_test::MoveOnly::~MoveOnly</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="96" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="96" bodyend="96"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Owns something: it can be handed over and never duplicated. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="tests/LifetimeProbe.h" line="88" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="88" bodyend="99"/>
+    <listofallmembers>
+      <member refid="structecss__test_1_1MoveOnly_1aad014210bdc2437edd563b4726e8e5db" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>Log</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1a0b2b5ba06c0a1e68be0548ef4b45f03c" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>MoveOnly</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1a019e0ec28074d60da52be46de69aba21" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>MoveOnly</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1aba4519e3371a8c15241a652514ff5f1d" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>MoveOnly</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1a6cbbab394400bc4c98765f62fb88deb8" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>operator=</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1af4e3b82a054da2d70fec687ec5082229" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>operator=</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1a7d739537bb6ab5066b072e4187f7ed70" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>value</name></member>
+      <member refid="structecss__test_1_1MoveOnly_1a820b1fd1967241eaf22459d42eaecb55" prot="public" virt="non-virtual"><scope>ecss_test::MoveOnly</scope><name>~MoveOnly</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Memory_1_1SectorsArray_1_1AcquiredSlot" kind="struct" language="C++" prot="private">
+    <compoundname>ecss::Memory::SectorsArray::AcquiredSlot</compoundname>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1AcquiredSlot_1ad140934cfc5ef0aab059954c89097233" prot="public" static="no" mutable="no">
+        <type>bool</type>
+        <definition>bool ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::AcquiredSlot::dead</definition>
+        <argsstring></argsstring>
+        <name>dead</name>
+        <qualifiedname>ecss::Memory::SectorsArray::AcquiredSlot::dead</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2173" column="35" bodyfile="ecss/memory/SectorsArray.h" bodystart="2173" bodyend="-1"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Memory_1_1SectorsArray_1_1AcquiredSlot_1adbf5fb08fc0ef92f0efc5b9aa2af97de" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss::Memory::SectorsArray&lt; ThreadSafe, Allocator &gt;::AcquiredSlot::pos</definition>
+        <argsstring></argsstring>
+        <name>pos</name>
+        <qualifiedname>ecss::Memory::SectorsArray::AcquiredSlot::pos</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/memory/SectorsArray.h" line="2173" column="26" bodyfile="ecss/memory/SectorsArray.h" bodystart="2173" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>A slot to write a component into, and whether it is counted as dead until then. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/memory/SectorsArray.h" line="2173" column="1" bodyfile="ecss/memory/SectorsArray.h" bodystart="2173" bodyend="2173"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1AcquiredSlot_1ad140934cfc5ef0aab059954c89097233" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::AcquiredSlot</scope><name>dead</name></member>
+      <member refid="structecss_1_1Memory_1_1SectorsArray_1_1AcquiredSlot_1adbf5fb08fc0ef92f0efc5b9aa2af97de" prot="public" virt="non-virtual"><scope>ecss::Memory::SectorsArray::AcquiredSlot</scope><name>pos</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

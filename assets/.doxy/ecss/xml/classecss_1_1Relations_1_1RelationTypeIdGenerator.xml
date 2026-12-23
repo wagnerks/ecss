@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="classecss_1_1Relations_1_1RelationTypeIdGenerator" kind="class" language="C++" prot="public">
+    <compoundname>ecss::Relations::RelationTypeIdGenerator</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <sectiondef kind="private-static-attrib">
+      <memberdef kind="variable" id="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a9e4321959e8c25b1b39c195e3dcb2cd8" prot="private" static="yes" mutable="no">
+        <type>std::atomic&lt; uint32_t &gt;</type>
+        <definition>std::atomic&lt;uint32_t&gt; ecss::Relations::RelationTypeIdGenerator::sNextId</definition>
+        <argsstring></argsstring>
+        <name>sNextId</name>
+        <qualifiedname>ecss::Relations::RelationTypeIdGenerator::sNextId</qualifiedname>
+        <initializer>{ 0 }</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="63" column="27" bodyfile="ecss/Relations.h" bodystart="63" bodyend="63"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-static-func">
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a6d292a5e452784fae425865d67763e94" prot="public" static="yes" nodiscard="yes" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type>uint32_t</type>
+        <definition>static uint32_t ecss::Relations::RelationTypeIdGenerator::count</definition>
+        <argsstring>() noexcept</argsstring>
+        <name>count</name>
+        <qualifiedname>ecss::Relations::RelationTypeIdGenerator::count</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="72" column="18" bodyfile="ecss/Relations.h" bodystart="72" bodyend="72"/>
+      </memberdef>
+      <memberdef kind="function" id="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a634fe12b746fcef21674f280f5ac848c" prot="public" static="yes" nodiscard="yes" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <templateparamlist>
+          <param>
+            <type>class R</type>
+          </param>
+        </templateparamlist>
+        <type>uint32_t</type>
+        <definition>static uint32_t ecss::Relations::RelationTypeIdGenerator::getId</definition>
+        <argsstring>() noexcept</argsstring>
+        <name>getId</name>
+        <qualifiedname>ecss::Relations::RelationTypeIdGenerator::getId</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="67" column="18" bodyfile="ecss/Relations.h" bodystart="67" bodyend="70"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Dense sequential ids for relation types. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Separate from component ids, so <computeroutput>struct Parent {}</computeroutput> can be both a component and a relation without the two getting mixed up. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="62" column="1" bodyfile="ecss/Relations.h" bodystart="62" bodyend="73"/>
+    <listofallmembers>
+      <member refid="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a6d292a5e452784fae425865d67763e94" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationTypeIdGenerator</scope><name>count</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a634fe12b746fcef21674f280f5ac848c" prot="public" virt="non-virtual"><scope>ecss::Relations::RelationTypeIdGenerator</scope><name>getId</name></member>
+      <member refid="classecss_1_1Relations_1_1RelationTypeIdGenerator_1a9e4321959e8c25b1b39c195e3dcb2cd8" prot="private" virt="non-virtual"><scope>ecss::Relations::RelationTypeIdGenerator</scope><name>sNextId</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

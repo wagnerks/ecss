@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1types_1_1SectorOffsets" kind="struct" language="C++" prot="public">
+    <compoundname>ecss::types::SectorOffsets</compoundname>
+    <includes refid="Types_8h" local="no">Types.h</includes>
+    <templateparamlist>
+      <param>
+        <type>size_t</type>
+        <declname>N</declname>
+        <defname>N</defname>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1types_1_1SectorOffsets_1a12bd12d49027924da75fac3b1d38d696" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss::types::SectorOffsets&lt; N &gt;::offsets[N]</definition>
+        <argsstring>[N]</argsstring>
+        <name>offsets</name>
+        <qualifiedname>ecss::types::SectorOffsets::offsets</qualifiedname>
+        <initializer>{}</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Types.h" line="50" column="8" bodyfile="ecss/Types.h" bodystart="50" bodyend="50"/>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1types_1_1SectorOffsets_1aebe67c68c2164726519be9c379551169" prot="public" static="no" mutable="no">
+        <type>size_t</type>
+        <definition>size_t ecss::types::SectorOffsets&lt; N &gt;::stride</definition>
+        <argsstring></argsstring>
+        <name>stride</name>
+        <qualifiedname>ecss::types::SectorOffsets::stride</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Types.h" line="51" column="8" bodyfile="ecss/Types.h" bodystart="51" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Where each component of a sector starts, and how far apart two sectors are. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Types.h" line="49" column="1" bodyfile="ecss/Types.h" bodystart="49" bodyend="52"/>
+    <listofallmembers>
+      <member refid="structecss_1_1types_1_1SectorOffsets_1a12bd12d49027924da75fac3b1d38d696" prot="public" virt="non-virtual"><scope>ecss::types::SectorOffsets</scope><name>offsets</name></member>
+      <member refid="structecss_1_1types_1_1SectorOffsets_1aebe67c68c2164726519be9c379551169" prot="public" virt="non-virtual"><scope>ecss::types::SectorOffsets</scope><name>stride</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -1,0 +1,122 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1IRelationStorage" kind="struct" language="C++" prot="public" abstract="yes">
+    <compoundname>ecss::Relations::IRelationStorage</compoundname>
+    <derivedcompoundref refid="classecss_1_1Relations_1_1RelationStorage" prot="public" virt="non-virtual">ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;</derivedcompoundref>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structecss_1_1Relations_1_1IRelationStorage_1a5c93aefcf67a229b0d97a9ef064e835d" prot="public" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="pure-virtual">
+        <type>void</type>
+        <definition>virtual void ecss::Relations::IRelationStorage::clearAll</definition>
+        <argsstring>() noexcept=0</argsstring>
+        <name>clearAll</name>
+        <qualifiedname>ecss::Relations::IRelationStorage::clearAll</qualifiedname>
+        <reimplementedby refid="classecss_1_1Relations_1_1RelationStorage_1aa1d4dd81fc495d686488f808cb312fce">clearAll</reimplementedby>
+        <briefdescription>
+<para>Drop every edge, keeping the storage registered. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="152" column="14"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1IRelationStorage_1a4414e2b4597e3c7d936a720ea63f0115" prot="public" static="no" const="yes" explicit="no" inline="no" noexcept="yes" virt="pure-virtual">
+        <type>size_t</type>
+        <definition>virtual size_t ecss::Relations::IRelationStorage::edgeCount</definition>
+        <argsstring>() const noexcept=0</argsstring>
+        <name>edgeCount</name>
+        <qualifiedname>ecss::Relations::IRelationStorage::edgeCount</qualifiedname>
+        <reimplementedby refid="classecss_1_1Relations_1_1RelationStorage_1ac47c7a86a807b240efa5a234cfaf7f16">edgeCount</reimplementedby>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="155" column="16"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1IRelationStorage_1a49bfff0c6a631c10a8c7e2ed1752dcfc" prot="public" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="pure-virtual">
+        <type>void</type>
+        <definition>virtual void ecss::Relations::IRelationStorage::removeIncident</definition>
+        <argsstring>(const EntityId *first, const EntityId *last) noexcept=0</argsstring>
+        <name>removeIncident</name>
+        <qualifiedname>ecss::Relations::IRelationStorage::removeIncident</qualifiedname>
+        <reimplementedby refid="classecss_1_1Relations_1_1RelationStorage_1a2a496023d8648be4bcfef9fb1019c13a">removeIncident</reimplementedby>
+        <param>
+          <type>const EntityId *</type>
+          <declname>first</declname>
+        </param>
+        <param>
+          <type>const EntityId *</type>
+          <declname>last</declname>
+        </param>
+        <briefdescription>
+<para>Remove every edge that touches any id in [first, last). </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="150" column="14"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1IRelationStorage_1a566264487575258d8c0eafc42e2f005a" prot="public" static="no" const="yes" explicit="no" inline="no" noexcept="yes" virt="pure-virtual">
+        <type>bool</type>
+        <definition>virtual bool ecss::Relations::IRelationStorage::validate</definition>
+        <argsstring>() const noexcept=0</argsstring>
+        <name>validate</name>
+        <qualifiedname>ecss::Relations::IRelationStorage::validate</qualifiedname>
+        <reimplementedby refid="classecss_1_1Relations_1_1RelationStorage_1ac72031b68707e855670868ac16cfd563">validate</reimplementedby>
+        <briefdescription>
+<para>Check the lists are consistent. For tests and debug builds. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="154" column="14"/>
+        <references refid="structecss_1_1Relations_1_1IRelationStorage_1a566264487575258d8c0eafc42e2f005a">validate</references>
+        <referencedby refid="structecss_1_1Relations_1_1IRelationStorage_1a566264487575258d8c0eafc42e2f005a">validate</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1IRelationStorage_1a998f192bafc32d15da164196be84b118" prot="public" static="no" const="no" explicit="no" inline="no" virt="virtual">
+        <type></type>
+        <definition>virtual ecss::Relations::IRelationStorage::~IRelationStorage</definition>
+        <argsstring>()=default</argsstring>
+        <name>~IRelationStorage</name>
+        <qualifiedname>ecss::Relations::IRelationStorage::~IRelationStorage</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="147" column="9"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Base without R, so the registry can sweep and validate every storage. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <inheritancegraph>
+      <node id="1">
+        <label>ecss::Relations::IRelationStorage</label>
+        <link refid="structecss_1_1Relations_1_1IRelationStorage"/>
+      </node>
+      <node id="2">
+        <label>ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;</label>
+        <link refid="classecss_1_1Relations_1_1RelationStorage"/>
+        <childnode refid="1" relation="public-inheritance">
+        </childnode>
+      </node>
+    </inheritancegraph>
+    <location file="ecss/Relations.h" line="146" column="1" bodyfile="ecss/Relations.h" bodystart="146" bodyend="156"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1IRelationStorage_1a5c93aefcf67a229b0d97a9ef064e835d" prot="public" virt="pure-virtual"><scope>ecss::Relations::IRelationStorage</scope><name>clearAll</name></member>
+      <member refid="structecss_1_1Relations_1_1IRelationStorage_1a4414e2b4597e3c7d936a720ea63f0115" prot="public" virt="pure-virtual"><scope>ecss::Relations::IRelationStorage</scope><name>edgeCount</name></member>
+      <member refid="structecss_1_1Relations_1_1IRelationStorage_1a49bfff0c6a631c10a8c7e2ed1752dcfc" prot="public" virt="pure-virtual"><scope>ecss::Relations::IRelationStorage</scope><name>removeIncident</name></member>
+      <member refid="structecss_1_1Relations_1_1IRelationStorage_1a566264487575258d8c0eafc42e2f005a" prot="public" virt="pure-virtual"><scope>ecss::Relations::IRelationStorage</scope><name>validate</name></member>
+      <member refid="structecss_1_1Relations_1_1IRelationStorage_1a998f192bafc32d15da164196be84b118" prot="public" virt="virtual"><scope>ecss::Relations::IRelationStorage</scope><name>~IRelationStorage</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

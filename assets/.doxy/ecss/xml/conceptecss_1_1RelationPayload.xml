@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="conceptecss_1_1RelationPayload" kind="concept">
+    <compoundname>ecss::RelationPayload</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <templateparamlist>
+      <param>
+        <type>class R</type>
+      </param>
+    </templateparamlist>
+    <initializer>template&lt;class R&gt;
+concept <ref refid="conceptecss_1_1RelationPayload" kindref="compound">ecss::RelationPayload</ref> = 
+		std::is_nothrow_move_constructible_v&lt;R&gt; &amp;&amp;
+		std::is_nothrow_destructible_v&lt;R&gt;    </initializer>
+    <briefdescription>
+<para>What every relation type must satisfy. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>The API is <computeroutput>noexcept</computeroutput> like the rest of the library, so a payload that throws from its move or destructor would just call terminate. Better to reject it at compile time. Move-assignment is not required: without it, overwrite destroys and rebuilds in place. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="30" column="1"/>
+  </compounddef>
+</doxygen>

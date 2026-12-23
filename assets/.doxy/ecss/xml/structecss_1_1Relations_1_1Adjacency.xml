@@ -1,0 +1,51 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1Adjacency" kind="struct" language="C++" prot="public">
+    <compoundname>ecss::Relations::Adjacency</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1Adjacency_1a718d9fd9373033d4c91b878e2bf3f174" prot="public" static="no" mutable="no">
+        <type>uint32_t</type>
+        <definition>uint32_t ecss::Relations::Adjacency::degree</definition>
+        <argsstring></argsstring>
+        <name>degree</name>
+        <qualifiedname>ecss::Relations::Adjacency::degree</qualifiedname>
+        <initializer>= 0</initializer>
+        <briefdescription>
+<para>List length. Lets a lookup walk the shorter of the two lists. </para>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="142" column="11" bodyfile="ecss/Relations.h" bodystart="142" bodyend="-1"/>
+        <referencedby refid="classecss_1_1Relations_1_1RelationStorage_1ac72031b68707e855670868ac16cfd563" compoundref="Relations_8h" startline="296" endline="341">ecss::Relations::RelationStorage&lt; R, ThreadSafe &gt;::validate</referencedby>
+      </memberdef>
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1Adjacency_1a0f57d8f837a8f3e21e9b357db042c5f9" prot="public" static="no" mutable="no">
+        <type>EdgeIndex</type>
+        <definition>EdgeIndex ecss::Relations::Adjacency::head</definition>
+        <argsstring></argsstring>
+        <name>head</name>
+        <qualifiedname>ecss::Relations::Adjacency::head</qualifiedname>
+        <initializer>= kNoEdge</initializer>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="141" column="11" bodyfile="ecss/Relations.h" bodystart="141" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para><ref refid="structecss_1_1Relations_1_1Adjacency" kindref="compound">Adjacency</ref> list head for one entity in one direction. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="140" column="1" bodyfile="ecss/Relations.h" bodystart="140" bodyend="143"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1Adjacency_1a718d9fd9373033d4c91b878e2bf3f174" prot="public" virt="non-virtual"><scope>ecss::Relations::Adjacency</scope><name>degree</name></member>
+      <member refid="structecss_1_1Relations_1_1Adjacency_1a0f57d8f837a8f3e21e9b357db042c5f9" prot="public" virt="non-virtual"><scope>ecss::Relations::Adjacency</scope><name>head</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

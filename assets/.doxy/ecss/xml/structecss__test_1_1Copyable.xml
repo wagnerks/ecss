@@ -1,0 +1,165 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss__test_1_1Copyable" kind="struct" language="C++" prot="public">
+    <compoundname>ecss_test::Copyable</compoundname>
+    <includes refid="LifetimeProbe_8h" local="no">LifetimeProbe.h</includes>
+    <templateparamlist>
+      <param>
+        <type>class Tag</type>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="public-type">
+      <memberdef kind="typedef" id="structecss__test_1_1Copyable_1a8c6ad6b788141927692115483e4ae367" prot="public" static="no">
+        <type><ref refid="structecss__test_1_1Ledger" kindref="compound">Ledger</ref>&lt; Tag &gt;</type>
+        <definition>using ecss_test::Copyable&lt; Tag &gt;::Log =  Ledger&lt;Tag&gt;</definition>
+        <argsstring></argsstring>
+        <name>Log</name>
+        <qualifiedname>ecss_test::Copyable::Log</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="70" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="70" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-attrib">
+      <memberdef kind="variable" id="structecss__test_1_1Copyable_1ac78eecb8285fca01e892bef236eeb574" prot="public" static="no" mutable="no">
+        <type>int</type>
+        <definition>int ecss_test::Copyable&lt; Tag &gt;::value</definition>
+        <argsstring></argsstring>
+        <name>value</name>
+        <qualifiedname>ecss_test::Copyable::value</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="83" column="5" bodyfile="tests/LifetimeProbe.h" bodystart="83" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1a5e52926cf2cd6fb63cb315fcea9e0299" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::Copyable&lt; Tag &gt;::Copyable</definition>
+        <argsstring>(const Copyable &amp;o)</argsstring>
+        <name>Copyable</name>
+        <qualifiedname>ecss_test::Copyable::Copyable</qualifiedname>
+        <param>
+          <type>const <ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;</type>
+          <declname>o</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="73" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="73" bodyend="77"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1aef489bf51f9628653697eb67189d0dd5" prot="public" static="no" const="no" explicit="no" inline="yes" noexcept="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::Copyable&lt; Tag &gt;::Copyable</definition>
+        <argsstring>(Copyable &amp;&amp;o) noexcept</argsstring>
+        <name>Copyable</name>
+        <qualifiedname>ecss_test::Copyable::Copyable</qualifiedname>
+        <param>
+          <type><ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;&amp;</type>
+          <declname>o</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="78" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="78" bodyend="78"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1a1fb476fa45389bf3d98b4edc35be046e" prot="public" static="no" const="no" explicit="yes" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::Copyable&lt; Tag &gt;::Copyable</definition>
+        <argsstring>(int v=0)</argsstring>
+        <name>Copyable</name>
+        <qualifiedname>ecss_test::Copyable::Copyable</qualifiedname>
+        <param>
+          <type>int</type>
+          <declname>v</declname>
+          <defval>0</defval>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="72" column="10" bodyfile="tests/LifetimeProbe.h" bodystart="72" bodyend="72"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1a1ac4a04e3951d0ecaf7b5670801a91a5" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type><ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;</type>
+        <definition>Copyable &amp; ecss_test::Copyable&lt; Tag &gt;::operator=</definition>
+        <argsstring>(const Copyable &amp;)=default</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss_test::Copyable::operator=</qualifiedname>
+        <param>
+          <type>const <ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="79" column="10"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1a5b1a893585d2fe977d18e6a6d24cacd2" prot="public" static="no" const="no" explicit="no" inline="no" noexcept="yes" virt="non-virtual">
+        <type><ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;</type>
+        <definition>Copyable &amp; ecss_test::Copyable&lt; Tag &gt;::operator=</definition>
+        <argsstring>(Copyable &amp;&amp;) noexcept=default</argsstring>
+        <name>operator=</name>
+        <qualifiedname>ecss_test::Copyable::operator=</qualifiedname>
+        <param>
+          <type><ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> &amp;&amp;</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="80" column="10"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss__test_1_1Copyable_1a31762c8e2213ee681506280321949326" prot="public" static="no" const="no" explicit="no" inline="yes" virt="non-virtual">
+        <type></type>
+        <definition>ecss_test::Copyable&lt; Tag &gt;::~Copyable</definition>
+        <argsstring>()</argsstring>
+        <name>~Copyable</name>
+        <qualifiedname>ecss_test::Copyable::~Copyable</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="tests/LifetimeProbe.h" line="81" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="81" bodyend="81"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para><ref refid="structecss__test_1_1Copyable" kindref="compound">Copyable</ref> and movable; a copy throws when the ledger says so. </para>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="tests/LifetimeProbe.h" line="69" column="1" bodyfile="tests/LifetimeProbe.h" bodystart="69" bodyend="84"/>
+    <listofallmembers>
+      <member refid="structecss__test_1_1Copyable_1a1fb476fa45389bf3d98b4edc35be046e" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>Copyable</name></member>
+      <member refid="structecss__test_1_1Copyable_1a5e52926cf2cd6fb63cb315fcea9e0299" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>Copyable</name></member>
+      <member refid="structecss__test_1_1Copyable_1aef489bf51f9628653697eb67189d0dd5" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>Copyable</name></member>
+      <member refid="structecss__test_1_1Copyable_1a8c6ad6b788141927692115483e4ae367" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>Log</name></member>
+      <member refid="structecss__test_1_1Copyable_1a1ac4a04e3951d0ecaf7b5670801a91a5" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>operator=</name></member>
+      <member refid="structecss__test_1_1Copyable_1a5b1a893585d2fe977d18e6a6d24cacd2" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>operator=</name></member>
+      <member refid="structecss__test_1_1Copyable_1ac78eecb8285fca01e892bef236eeb574" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>value</name></member>
+      <member refid="structecss__test_1_1Copyable_1a31762c8e2213ee681506280321949326" prot="public" virt="non-virtual"><scope>ecss_test::Copyable</scope><name>~Copyable</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>

@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.14.0" xml:lang="en-US">
+  <compounddef id="structecss_1_1Relations_1_1StructuralMutex" kind="struct" language="C++" prot="public">
+    <compoundname>ecss::Relations::StructuralMutex</compoundname>
+    <includes refid="Relations_8h" local="no">Relations.h</includes>
+    <templateparamlist>
+      <param>
+        <type>bool</type>
+        <declname>ThreadSafe</declname>
+        <defname>ThreadSafe</defname>
+      </param>
+    </templateparamlist>
+    <sectiondef kind="private-attrib">
+      <memberdef kind="variable" id="structecss_1_1Relations_1_1StructuralMutex_1aa21ab256fb6dcc0107c38399cb6e5903" prot="private" static="no" mutable="yes">
+        <type>std::shared_mutex</type>
+        <definition>std::shared_mutex ecss::Relations::StructuralMutex&lt; ThreadSafe &gt;::mMutex</definition>
+        <argsstring></argsstring>
+        <name>mMutex</name>
+        <qualifiedname>ecss::Relations::StructuralMutex::mMutex</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="86" column="27" bodyfile="ecss/Relations.h" bodystart="86" bodyend="-1"/>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="structecss_1_1Relations_1_1StructuralMutex_1a7816d7a4a68e0c8b362bb9de2260c237" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>std::shared_lock&lt; std::shared_mutex &gt;</type>
+        <definition>std::shared_lock&lt; std::shared_mutex &gt; ecss::Relations::StructuralMutex&lt; ThreadSafe &gt;::shared</definition>
+        <argsstring>() const</argsstring>
+        <name>shared</name>
+        <qualifiedname>ecss::Relations::StructuralMutex::shared</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="82" column="19" bodyfile="ecss/Relations.h" bodystart="82" bodyend="82"/>
+      </memberdef>
+      <memberdef kind="function" id="structecss_1_1Relations_1_1StructuralMutex_1aa8ee71fb8190b1227923753bb37f668b" prot="public" static="no" nodiscard="yes" const="yes" explicit="no" inline="yes" virt="non-virtual">
+        <type>std::unique_lock&lt; std::shared_mutex &gt;</type>
+        <definition>std::unique_lock&lt; std::shared_mutex &gt; ecss::Relations::StructuralMutex&lt; ThreadSafe &gt;::unique</definition>
+        <argsstring>() const</argsstring>
+        <name>unique</name>
+        <qualifiedname>ecss::Relations::StructuralMutex::unique</qualifiedname>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="ecss/Relations.h" line="83" column="19" bodyfile="ecss/Relations.h" bodystart="83" bodyend="83"/>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+<para>Per-storage structural lock, compiled away in the non-thread-safe build. </para>
+    </briefdescription>
+    <detaileddescription>
+<para>Reads take a shared lock instead of going lock-free. Edges don&apos;t move, but that is not enough: a freed slot can be given to another edge while a reader still holds its index. With the lock held, nobody can remove an edge while someone is reading. </para>
+    </detaileddescription>
+    <location file="ecss/Relations.h" line="81" column="1" bodyfile="ecss/Relations.h" bodystart="81" bodyend="87"/>
+    <listofallmembers>
+      <member refid="structecss_1_1Relations_1_1StructuralMutex_1aa21ab256fb6dcc0107c38399cb6e5903" prot="private" virt="non-virtual"><scope>ecss::Relations::StructuralMutex</scope><name>mMutex</name></member>
+      <member refid="structecss_1_1Relations_1_1StructuralMutex_1a7816d7a4a68e0c8b362bb9de2260c237" prot="public" virt="non-virtual"><scope>ecss::Relations::StructuralMutex</scope><name>shared</name></member>
+      <member refid="structecss_1_1Relations_1_1StructuralMutex_1aa8ee71fb8190b1227923753bb37f668b" prot="public" virt="non-virtual"><scope>ecss::Relations::StructuralMutex</scope><name>unique</name></member>
+    </listofallmembers>
+  </compounddef>
+</doxygen>
